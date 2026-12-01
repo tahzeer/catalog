@@ -21,6 +21,9 @@ dev: ## Start Postgres for local development
 test: ## Run unit and integration tests
 	$(PY) run pytest
 
+test-integration: ## Run tests that need a database (TEST_DATABASE_URL)
+	$(PY) run pytest tests/integration
+
 lint: ## Lint
 	$(PY) run ruff check .
 
