@@ -111,7 +111,9 @@ Two toolchains, one container. `uv` never sees `web/`, `npm` never sees `server/
 
 ## Docs
 
-Architecture decisions live in [`docs/adr/`](docs/adr/). Each record states the decision, the alternatives it beat, and what it costs.
+- [`docs/TECHNICAL.md`](docs/TECHNICAL.md): process model, render pipeline, job model, API surface, security and configuration.
+- [`docs/SECURITY.md`](docs/SECURITY.md): threat model, isolation profiles, and how to report a vulnerability.
+- [`docs/adr/`](docs/adr/): architecture decision records.
 
 ## Name
 

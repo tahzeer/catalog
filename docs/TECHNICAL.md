@@ -1,0 +1,274 @@
+# Technical overview
+
+Catalog takes JSON and returns a document. A template version publishes a JSON
+Schema for the data it accepts, and the renderer refuses to run until the data
+matches. Same template, data, format, engine and fonts produce the same bytes.
+
+This file describes how the system is put together. It is not a tutorial. The
+long-form specification lives with the maintainer, not in this repository;
+architecture decisions live in [`adr/`](adr/).
+
+Current state: **phase 0**. The primitives are implemented, the engine and the
+registry are not. See [Status](#status) at the end.
+
+## Process model
+
+One image, three entrypoints.
+
+```
+catalog serve     API, compile runner, static web
+catalog worker    compile runner only
+catalog render    local render, no server
+```
+
+`serve` and `worker` are the same code. `worker` exists so a deployment that
+accepts templates it did not write can run compiles in a container with no
+inbound traffic and no network route.
+
+Everything is one Python package. There is no separate engine service, no
+broker, and no object store in the default deployment.
+
+## Dependencies
+
+| Component | Role |
+|---|---|
+| FastAPI | HTTP API, OpenAPI, dependency injection |
+| Postgres 16 | metadata, job queue, cache index |
+| Typst | the compiler, invoked as a subprocess |
+| Local volume | template blobs and rendered artifacts |
+| SvelteKit (static) | gallery and schema viewer, served by FastAPI |
+
+There is no Redis, no message broker, and no S3 in v1. The seams exist so a
+hosted deployment can add them without touching call sites.
+
+## Render pipeline
+
+```
+auth -> resolve -> validate -> canonicalize -> hash -> cache
+     -> enqueue -> compile -> post-process -> store -> record
+```
+
+1. **Resolve.** Template and either an exact version or a channel
+   (`latest`, `stable`, `beta`). Resolution happens once and is recorded.
+2. **Validate.** JSON Schema 2020-12. All errors returned with JSON Pointers.
+   Cheap, always first, never charges.
+3. **Canonicalize.** Sorted keys, no whitespace, integral floats collapsed to
+   integers, NaN rejected.
+4. **Hash.** `sha256(version_content_hash, data_hash, format, engine_id,
+   options_hash)`, every field length framed.
+5. **Cache.** Lookup in Postgres, not a filesystem walk and not a HEAD request.
+6. **Compile.** Typst as a subprocess with a pinned binary, a pinned font set,
+   `--root` set to the unpacked version, and no network.
+7. **Store.** Content addressed by SHA256. Identical output shares storage.
+
+## The job model
+
+Every render is a row. "Sync" is not a mechanism, it is waiting for the row.
+
+A caller sets a budget:
+
+```
+Prefer: wait=30
+Prefer: wait=0
+Prefer: respond-async
+```
+
+The server waits up to the budget. Finished means `200` with the artifact.
+Still running means `202` with `Location` and `Retry-After`. A slow document is
+never a `504`.
+
+Queue mechanics:
+
+```sql
+select id from renders
+ where status = 'queued'
+ order by created_at
+ for update skip locked
+ limit 1;
+```
+
+`LISTEN catalog_jobs` wakes the runner instead of polling. A one second fallback
+poll covers missed notifications.
+
+Crash recovery runs on a timer and on boot, in two statements: requeue stale
+rows that still have attempts left, and mark the rest `failed`. Without the
+second statement a job that exhausts its retries sits in `running` forever.
+
+## Determinism
+
+Byte identity is a tested claim, not a slogan. The scope is engine version plus
+font set, per format, per architecture. It is not promised across engine
+versions.
+
+Rules that make it hold:
+
+- The Typst binary is pinned by version and checksum.
+- Fonts are bundled and pinned by SHA256, and system fonts are removed from the
+  image so there is no fallback path.
+- `SOURCE_DATE_EPOCH` is a fixed constant. It is never the publish timestamp,
+  which differs per publish and would make identical content differ.
+- Locale and timezone are fixed.
+- Templates may not read the clock or unseeded randomness. Publish rejects it.
+- The network is removed at the container level, not by convention.
+
+Verification runs in CI on two runners, for PDF, SVG and PNG, plus a separate
+cross-architecture job. A single machine comparing two renders proves nothing.
+
+## Storage
+
+Content addressed by SHA256 on a local volume.
+
+```
+/var/lib/catalog/
+  artifacts/<sha256>        rendered output
+  blobs/<content-hash>/     unpacked template source
+  source/<sha256>.zip       the archive exactly as uploaded
+```
+
+The upload is stored verbatim so `GET .../source` is byte identical to what was
+published. Re-zipping the unpacked tree would not be.
+
+Downloads use HMAC signed URLs with a 10 minute TTL. There is no object store to
+provide presigned URLs, so the app signs them.
+
+## API surface
+
+```
+POST /v1/renders                  one document
+POST /v1/renders/batch            many, one template and many payloads
+GET  /v1/renders                  list
+GET  /v1/renders/{id}             status
+GET  /v1/renders/batch/{id}       batch status
+GET  /v1/renders/{id}/artifact    302 to signed bytes
+GET  /v1/renders/batch/{id}/archive
+GET  /v1/artifacts/{sha256}       signed download
+POST /v1/validate                 schema check, no compile
+GET  /v1/templates                list and search
+GET  /v1/templates/{ns}/{slug}    template and channels
+GET  /v1/templates/{ns}/{slug}/versions
+GET  /v1/templates/{ns}/{slug}/versions/{version}
+GET  /v1/templates/{ns}/{slug}/versions/{version}/schema
+GET  /v1/templates/{ns}/{slug}/versions/{version}/source
+POST /v1/templates/{ns}/{slug}/versions
+POST /v1/templates/{ns}/{slug}/versions?dry_run=true
+PATCH /v1/templates/{ns}/{slug}
+DELETE /v1/templates/{ns}/{slug}
+POST /v1/templates/{ns}/{slug}/versions/{version}/yank
+GET  /v1/meta                     version, engines, digest
+GET  /healthz                     liveness, no dependencies
+GET  /readyz                      readiness, checks Postgres
+POST /mcp                         MCP over Streamable HTTP
+```
+
+Two rules that keep the surface honest:
+
+- **Path scopes ownership.** Versions are owned by a template, so publishing is
+  path scoped. Renders are owned by the account, so they are flat and take the
+  template in the body.
+- **A slow render is a `202`.** Never an error.
+
+## Security model
+
+A template is code in a limited language, so the question is what a hostile or
+model-generated template can do.
+
+| Threat | Control |
+|---|---|
+| Reading host files | `--root`, non-root user, read-only root |
+| Network exfiltration | compile runs with no route off the container |
+| Fork and CPU bombs | PID limit, CPU quota, wall clock |
+| Huge output | page cap, byte cap, fail closed |
+| Zip bombs on publish | streaming limits on size, entry count, ratio |
+| Path traversal in a package | absolute, `..` and backslash names rejected |
+| Symlink escape | symlinks and special files rejected |
+| Artifact enumeration | signed URLs, unguessable digest, short TTL |
+| XSS in the dashboard | template text is never rendered as HTML |
+| XSS via published assets | assets are served inside a zip, never inline |
+
+Two isolation profiles:
+
+- **Trusted.** Compile runs in the API process with flags and rlimits. Correct
+  when every template author is you.
+- **Hardened.** Compile runs in `catalog worker` on an internal network with no
+  egress. Use it for templates you did not write.
+
+Neither is a kernel sandbox, and the security policy says so rather than implying
+otherwise.
+
+Publishing accepts a user-supplied zip, so extraction is streamed with limits
+applied as bytes arrive. Limits applied after extraction have already lost.
+
+## Configuration
+
+Everything is environment driven and validated in one pass at startup, so a
+misconfigured install reports every problem at once instead of one per restart.
+
+See [`.env.example`](../.env.example) for the full list. The values that change
+behaviour most:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `CATALOG_LISTEN` | `127.0.0.1` | bind address inside the container |
+| `CATALOG_PORT` | `8080` | published host port |
+| `CATALOG_WORKERS` | `2` | concurrent compiles |
+| `CATALOG_DEFAULT_WAIT` | `30` | seconds before a render returns `202` |
+| `CATALOG_MAX_PAGES` | `50` | per document |
+| `CATALOG_RETENTION_DAYS` | `7` | artifact lifetime |
+| `CATALOG_AUTH` | `required` | refuses to be `disabled` on a public bind |
+
+## Telemetry
+
+OpenTelemetry, inert until `CATALOG_OTEL_ENDPOINT` is set. Nothing leaves the
+box by default.
+
+One trace per render, with `queue_wait` as its own span. That span is the
+difference between knowing a render is slow and knowing why.
+
+Metrics never carry template, version, account, or render id as a label. Those
+are unbounded and would explode the time series count.
+
+Logs are JSON with ids, counts and timings. No payloads, no document text.
+
+## Repository layout
+
+```
+catalog/
+  server/        engine, registry, api, queue, cli
+  web/           static gallery and schema viewer
+  templates/     first-party templates
+  docs/          this file, the security policy, ADRs
+  Dockerfile
+  docker-compose.yml
+  docker-compose.dev.yml
+```
+
+`server/` is managed by uv, `web/` by npm. Neither toolchain reaches into the
+other.
+
+## Development
+
+```bash
+make install      # uv sync --all-extras
+make dev          # postgres in docker
+make check        # ruff, pyright, pytest
+```
+
+The API runs on the host with `cd server && uv run catalog serve --reload`. The
+web dev server proxies `/v1` to it. Containers are for running the product, not
+for developing it.
+
+## Status
+
+| Area | State |
+|---|---|
+| Configuration, errors, ids, canonical JSON, hashing, logging | implemented |
+| CLI: `serve`, `config check`, `healthcheck`, `doctor` | implemented |
+| HTTP: `/healthz`, `/readyz`, `/v1/meta` | implemented |
+| Engine adapter, determinism harness | planned |
+| Registry, publish checks, migrations | planned |
+| Job model, render and batch endpoints | planned |
+| MCP server | planned |
+| Web gallery and schema viewer | placeholder |
+
+Anything marked planned fails with a clear message rather than pretending to
+work. `catalog serve --migrate` refuses until migrations exist.
