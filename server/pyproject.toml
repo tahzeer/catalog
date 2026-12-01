@@ -28,6 +28,7 @@ dependencies = [
   "jsonschema>=4.23",
   "pypdf>=5.1",
   "python-multipart>=0.0.12",
+  "fastmcp>=2.12",
 ]
 
 [project.optional-dependencies]

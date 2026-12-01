@@ -16,12 +16,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from catalog import __version__
-from catalog.api.routes import artifacts, health, mcp, meta, renders, templates, validate
-from catalog.api.runtime import set_settings
+from catalog.api.routes import artifacts, health, meta, renders, templates, validate
+from catalog.api.runtime import reset as reset_runtime
+from catalog.api.runtime import set_backend, set_settings
 from catalog.db import Database
 from catalog.errors import install_handlers
 from catalog.ids import new_id
 from catalog.logging import configure
+from catalog.mcp.server import build_http
 from catalog.settings import Settings, load_settings
 from catalog.storage.local import LocalStorage
 
@@ -40,16 +42,20 @@ async def lifespan(app: FastAPI):
         try:
             database = await Database.connect(settings.database_url)
             await database.migrate()
+            storage = LocalStorage(settings.data_dir)
             app.state.db = database
-            app.state.storage = LocalStorage(settings.data_dir)
+            app.state.storage = storage
+            set_backend(database, storage)
             if os.environ.get("CATALOG_RUNNER", "1") != "0":
                 task = _start_runner(app, database, app.state.storage, settings)
         except (OSError, asyncpg.PostgresError) as exc:
             log.warning("database.unavailable", error=str(exc))
 
     try:
-        yield
+        async with app.state.mcp_lifespan(app):
+            yield
     finally:
+        reset_runtime()
         if task is not None:
             app.state.stop.set()
             with contextlib.suppress(asyncio.CancelledError):
@@ -83,9 +89,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_handlers(app)
     _install_request_logging(app)
 
-    for module in (health, meta, templates, validate, renders, artifacts, mcp):
+    for module in (health, meta, templates, validate, renders, artifacts):
         app.include_router(module.router)
 
+    mcp_app, mcp_lifespan = build_http()
+    app.mount("/mcp", mcp_app)
+    app.state.mcp_lifespan = mcp_lifespan
     _install_static(app)
 
     if problems := resolved.validate_settings():
@@ -95,6 +104,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 def _install_request_logging(app: FastAPI) -> None:
+    @app.middleware("http")
+    async def mcp_trailing_slash(request: Request, call_next):  # type: ignore[no-untyped-def]
+        # fastmcp mounts at /mcp but its inner route is "/", which makes a bare
+        # POST /mcp redirect to /mcp/. Clients do not follow that for POST.
+        if request.scope.get("path") == "/mcp":
+            request.scope["path"] = "/mcp/"
+            request.scope["raw_path"] = b"/mcp/"
+        return await call_next(request)
+
     @app.middleware("http")
     async def request_context(request: Request, call_next):  # type: ignore[no-untyped-def]
         request_id = request.headers.get("x-request-id") or new_id("req")

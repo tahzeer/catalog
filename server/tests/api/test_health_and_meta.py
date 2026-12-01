@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from catalog import __version__
 from catalog.api.app import create_app
-from catalog.api.runtime import reset_settings
+from catalog.api.runtime import reset as reset_runtime
 from catalog.settings import Settings
 
 
@@ -15,7 +15,7 @@ def client(**overrides: object) -> TestClient:
         "log_format": "text",
     }
     params.update(overrides)
-    reset_settings()
+    reset_runtime()
     app = create_app(Settings(**params))  # type: ignore[arg-type]
     return TestClient(app)
 

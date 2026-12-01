@@ -345,7 +345,8 @@ for developing it.
 | HTTP: health, readiness, meta, templates, validate, renders, artifacts | implemented |
 | Engine adapter, diagnostics, determinism harness | implemented except the two-runner CI job |
 | Schema, migrations, render journal, cache | implemented |
-| Batch endpoints, MCP server | implemented |
+| Batch endpoints | implemented |
+| MCP server (fastmcp, seven tools) | implemented |
 | Web gallery, schema viewer, render log, settings | implemented |
 | Yank, key management over HTTP, template writes | planned |
 
