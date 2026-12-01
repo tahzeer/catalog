@@ -29,6 +29,7 @@ STATUS: dict[str, tuple[int, str]] = {
     "engine-unavailable": (422, "Engine is not available"),
     "conflict": (409, "Conflict"),
     "gone": (410, "Gone"),
+    "unavailable": (503, "Service unavailable"),
     "internal": (500, "Internal server error"),
 }
 
