@@ -2,6 +2,9 @@ name: catalog
 
 x-catalog: &catalog
   image: ghcr.io/tahzeer/catalog:${CATALOG_VERSION:-0.1.0}
+  build:
+    context: .
+    dockerfile: Dockerfile
   environment:
     DATABASE_URL: postgresql://catalog:${POSTGRES_PASSWORD:-catalog}@db:5432/catalog
     CATALOG_LISTEN: 0.0.0.0
@@ -40,6 +43,9 @@ services:
       db:
         condition: service_healthy
     command: ["serve", "--migrate"]
+    # A published port needs a routed network. Docker will not map a port from
+    # an internal network, so the API joins both.
+    networks: [edge, internal]
     ports:
       - "${CATALOG_BIND:-127.0.0.1}:${CATALOG_PORT:-8080}:8080"
 
@@ -48,6 +54,8 @@ services:
     <<: *catalog
     profiles: ["worker"]
     command: ["worker"]
+    # The worker compiles untrusted templates, so it stays off any routed network.
+    networks: [internal]
     depends_on:
       db:
         condition: service_healthy
@@ -58,6 +66,7 @@ services:
           memory: 1g
 
 networks:
+  edge: {}
   internal:
     internal: true
 

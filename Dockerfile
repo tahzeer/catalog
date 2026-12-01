@@ -1,9 +1,17 @@
 # syntax=docker/dockerfile:1
 
-# ---------- build ----------
+# ---------- web ----------
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+# ---------- python ----------
 FROM python:3.12-slim-bookworm AS build
 
-COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.12.3 /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -18,18 +26,19 @@ RUN uv sync --frozen --no-dev --no-editable 2>/dev/null \
  || uv sync --no-dev --no-editable
 
 # ---------- runtime ----------
-FROM debian:bookworm-slim
+# Same base as the build stage: the venv symlinks to its interpreter.
+FROM python:3.12-slim-bookworm
 
 ARG TARGETARCH
 ARG TYPST_VERSION=0.13.1
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl libfontconfig1 postgresql-client-16 \
+ && apt-get install -y --no-install-recommends ca-certificates curl xz-utils libfontconfig1 \
  && rm -rf /var/lib/apt/lists/*
 
 # Typst, pinned by version.
-# TODO(phase-1): pin the download by sha256 before v0.1.0. The determinism
-# claim depends on an exact binary, so an unpinned install must not ship.
+# TODO(phase-1): pin the download by sha256. The determinism claim depends on an
+# exact binary, so an unpinned install must not ship.
 RUN set -eux; \
     case "${TARGETARCH}" in \
       amd64) typst_arch=x86_64 ;; \
@@ -42,8 +51,7 @@ RUN set -eux; \
     rm /tmp/typst.tar.xz; \
     typst --version
 
-# No system fonts. Every font is bundled in a font set and pinned by hash.
-# Removing them eliminates the silent fallback path.
+# No system fonts. Every font is bundled and pinned by hash.
 RUN rm -rf /usr/share/fonts /usr/local/share/fonts /etc/fonts/fonts.conf
 
 RUN useradd --create-home --uid 10001 catalog \
@@ -52,11 +60,14 @@ RUN useradd --create-home --uid 10001 catalog \
 
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
+COPY --from=web /web/build /app/web
+COPY templates /app/templates
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     CATALOG_DATA_DIR=/var/lib/catalog \
+    CATALOG_WEB_DIR=/app/web \
     SOURCE_DATE_EPOCH=0 \
     LC_ALL=C.UTF-8 \
     TZ=UTC

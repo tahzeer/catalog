@@ -9,177 +9,49 @@
     { href: "/settings", label: "Settings" }
   ];
 
-  const titles: Record<string, string> = {
-    "/": "Templates",
-    "/renders": "Renders",
-    "/settings": "Settings"
-  };
-
   const current = $derived(page.url.pathname);
-  const title = $derived(titles[current] ?? "Template");
+  const isActive = (href: string) =>
+    href === "/" ? current === "/" || current.startsWith("/templates") : current.startsWith(href);
 </script>
 
-<div class="shell">
-  <aside class="sidebar">
-    <a class="brand" href="/">
-      <span class="mark"></span>
+<div class="grid min-h-screen grid-cols-[232px_1fr] max-[900px]:grid-cols-1">
+  <aside
+    class="sticky top-0 flex h-screen flex-col gap-7 border-r border-line bg-[#fbfbfc] px-3.5 py-6 max-[900px]:hidden"
+  >
+    <a href="/" class="flex items-center gap-2.5 px-2 text-[15px] font-semibold tracking-[-0.02em]">
+      <span
+        class="size-[17px] rounded-[5px] bg-[linear-gradient(140deg,#8cc8ff_0%,#0a7aff_52%,#0050b8_100%)] ring-1 ring-white/30 ring-inset"
+      ></span>
       <span>Catalog</span>
     </a>
 
-    <nav>
+    <nav class="flex flex-col gap-[3px]">
       {#each nav as item}
         <a
-          class="nav-item"
-          class:active={item.href === "/"
-            ? current === "/" || current.startsWith("/templates")
-            : current.startsWith(item.href)}
           href={item.href}
+          class="flex h-[34px] items-center rounded-[9px] border px-2.5 text-[13.5px] transition-colors {isActive(
+            item.href
+          )
+            ? 'border-line bg-surface font-medium text-body shadow-lift'
+            : 'border-transparent font-normal text-muted hover:bg-[#f1f1f3] hover:text-body'}"
         >
           {item.label}
         </a>
       {/each}
     </nav>
 
-    <div class="footer">
-      <span class="label">Instance</span>
-      <span class="row" style="gap: 8px">
-        <span class="dot"></span>
+    <div class="mt-auto flex flex-col gap-2 px-2.5 text-[13px] text-muted">
+      <span class="text-xs text-subtle">Instance</span>
+      <span class="flex items-center gap-2">
+        <span class="size-1.5 rounded-full bg-[#4fbf85]"></span>
         <span>Local</span>
       </span>
     </div>
   </aside>
 
-  <main>
-    <header class="topbar">
-      <h1 class="page-title">{title}</h1>
-    </header>
-    <div class="page">{@render children()}</div>
+  <main class="min-w-0">
+    <div class="mx-auto max-w-[1240px] px-10 pt-9 pb-16 max-[900px]:px-5">
+      {@render children()}
+    </div>
   </main>
 </div>
-
-<style>
-  .shell {
-    display: grid;
-    grid-template-columns: var(--sidebar) 1fr;
-    min-height: 100vh;
-  }
-
-  .sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    padding: 20px 14px;
-    background: var(--surface);
-    border-right: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    height: 100vh;
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 2px 6px;
-    font-weight: 580;
-    font-size: 15px;
-    letter-spacing: -0.015em;
-  }
-
-  .mark {
-    width: 16px;
-    height: 16px;
-    border-radius: 5px;
-    background: linear-gradient(140deg, #8cc8ff 0%, #0a7aff 52%, #0050b8 100%);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
-  }
-
-  nav {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
-
-  .nav-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    height: 33px;
-    padding: 0 10px;
-    border-radius: var(--radius);
-    color: var(--text-muted);
-    font-size: 13.5px;
-    font-weight: 470;
-    transition: background 0.12s ease, color 0.12s ease;
-  }
-
-  .nav-item:hover {
-    background: var(--surface-sunken);
-    color: var(--text);
-  }
-
-  .nav-item.active {
-    background: #f1f2f4;
-    color: var(--text);
-    font-weight: 530;
-  }
-
-  .nav-item.active::before {
-    content: "";
-    position: absolute;
-    left: -14px;
-    top: 9px;
-    bottom: 9px;
-    width: 2px;
-    border-radius: 0 2px 2px 0;
-    background: var(--accent);
-  }
-
-  .footer {
-    margin-top: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 0 10px 4px;
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .label {
-    font-size: 12px;
-    color: var(--text-subtle);
-  }
-
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #63c78f;
-  }
-
-  main {
-    min-width: 0;
-  }
-
-  .topbar {
-    display: flex;
-    align-items: center;
-    height: 60px;
-    padding: 0 32px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    z-index: 10;
-  }
-
-  @media (max-width: 860px) {
-    .shell {
-      grid-template-columns: 1fr;
-    }
-
-    .sidebar {
-      display: none;
-    }
-  }
-</style>

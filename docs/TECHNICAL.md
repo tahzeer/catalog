@@ -254,7 +254,7 @@ model-generated template can do.
 | Threat | Control |
 |---|---|
 | Reading host files | `--root`, non-root user, read-only root |
-| Network exfiltration | compile runs with no route off the container |
+| Network exfiltration | hardened mode runs the worker on an internal network with no route off the host |
 | Fork and CPU bombs | PID limit, CPU quota, wall clock |
 | Huge output | page cap, byte cap, fail closed |
 | Zip bombs on publish | streaming limits on size, entry count, ratio |
