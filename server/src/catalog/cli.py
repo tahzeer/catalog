@@ -11,6 +11,7 @@ from typing import Any
 import typer
 
 from catalog import __version__
+from catalog.adapters.storage import build_storage
 from catalog.core.canonical import canonical_bytes
 from catalog.core.settings import Settings, load_settings
 
@@ -98,16 +99,13 @@ async def _worker(settings: Settings) -> None:
     import contextlib
 
     from catalog.adapters.engine.typst import TypstEngine
-    from catalog.adapters.storage.local import LocalStorage
     from catalog.domain.queue.runner import Runner
 
     db = await _database(settings)
     if db is None:
         return
     await db.migrate()
-    runner = Runner(
-        db, LocalStorage(settings.data_dir), TypstEngine(version=settings.engine), settings
-    )
+    runner = Runner(db, build_storage(settings), TypstEngine(version=settings.engine), settings)
     stop = asyncio.Event()
     try:
         await runner.run(stop)
@@ -150,7 +148,6 @@ def publish(
 async def _publish(settings: Settings, directory: Path, namespace: str, slug: str | None) -> None:
     from catalog.adapters.engine.base import CompileError, CompileInput
     from catalog.adapters.engine.typst import TypstEngine
-    from catalog.adapters.storage.local import LocalStorage
     from catalog.domain.registry import repository
 
     root = directory.resolve()
@@ -224,7 +221,7 @@ async def _publish(settings: Settings, directory: Path, namespace: str, slug: st
     try:
         record = await repository.publish(
             db,
-            LocalStorage(settings.data_dir),
+            build_storage(settings),
             account_id=OSS_ACCOUNT,
             namespace=namespace,
             slug=resolved_slug,

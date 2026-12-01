@@ -141,10 +141,12 @@ async def get_batch_archive(
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
         for row in ready:
             digest = bytes(row["artifact_sha256"]).hex()
-            source = storage.path(f"artifacts/{digest}")
-            if not source.is_file():
+            key = f"artifacts/{digest}"
+            try:
+                data = await storage.get(key)
+            except FileNotFoundError:
                 continue
-            archive.write(source, arcname=f"{row['item_index']:04d}-{digest[:12]}{source.suffix}")
+            archive.writestr(f"{row['item_index']:04d}-{digest[:12]}", data)
 
     return FileResponse(
         path,

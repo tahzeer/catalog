@@ -12,8 +12,7 @@ from typing import Any
 
 import asyncpg
 
-from catalog.adapters.storage.base import data_key
-from catalog.adapters.storage.local import LocalStorage
+from catalog.adapters.storage.base import Storage, data_key
 from catalog.core import hashing
 from catalog.core.canonical import canonical_bytes
 from catalog.core.errors import CatalogError, FieldError
@@ -52,7 +51,7 @@ def split_template(reference: str) -> tuple[str, str]:
 
 async def prepare(
     db: Database,
-    storage: LocalStorage,
+    storage: Storage,
     settings: Settings,
     *,
     account_id: str,
@@ -293,7 +292,7 @@ __all__ = [
 
 async def prepare_batch(
     db: Database,
-    storage: LocalStorage,
+    storage: Storage,
     settings: Settings,
     *,
     account_id: str,

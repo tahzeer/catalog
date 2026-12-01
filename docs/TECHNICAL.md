@@ -57,11 +57,11 @@ broker, and no object store in the default deployment.
 | FastAPI | HTTP API, OpenAPI, dependency injection |
 | Postgres 16 | metadata, job queue, cache index |
 | Typst | the compiler, invoked as a subprocess |
-| Local volume | template blobs and rendered artifacts |
+| Local volume or S3 | template blobs and rendered artifacts |
 | SvelteKit (static) | gallery and schema viewer, served by FastAPI |
 
-There is no Redis, no message broker, and no S3 in v1. The seams exist so a
-hosted deployment can add them without touching call sites.
+There is no Redis and no message broker. Storage defaults to a local volume and
+can switch to any S3-compatible endpoint; both implement the same interface.
 
 ## Render pipeline
 
@@ -293,6 +293,8 @@ behaviour most:
 | `CATALOG_DEFAULT_WAIT` | `30` | seconds before a render returns `202` |
 | `CATALOG_MAX_PAGES` | `50` | per document |
 | `CATALOG_RETENTION_DAYS` | `7` | artifact lifetime |
+| `CATALOG_STORAGE` | `local` | `local` or `s3` |
+| `CATALOG_S3_ENDPOINT` | unset | required when storage is s3 |
 | `CATALOG_AUTH` | `required` | refuses to be `disabled` on a public bind |
 
 ## Telemetry
@@ -361,6 +363,7 @@ for developing it.
 | Engine adapter, diagnostics, determinism harness | implemented except the two-runner CI job |
 | Schema, migrations, render journal, cache | implemented |
 | Batch endpoints | implemented |
+| Storage adapters: local volume, S3 via MinIO SDK | implemented |
 | MCP server (fastmcp, seven tools) | implemented |
 | Web gallery, schema viewer, render log, settings | implemented |
 | Yank, key management over HTTP, template writes | planned |

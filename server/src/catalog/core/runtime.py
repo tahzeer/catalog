@@ -6,13 +6,13 @@ storage. Handlers and MCP tools read them from here.
 
 from __future__ import annotations
 
-from catalog.adapters.storage.local import LocalStorage
+from catalog.adapters.storage.base import Storage
 from catalog.core.settings import Settings, load_settings
 from catalog.db import Database
 
 _settings: Settings | None = None
 _db: Database | None = None
-_storage: LocalStorage | None = None
+_storage: Storage | None = None
 
 
 def set_settings(settings: Settings) -> Settings:
@@ -28,7 +28,7 @@ def current_settings() -> Settings:
     return _settings
 
 
-def set_backend(db: Database, storage: LocalStorage) -> None:
+def set_backend(db: Database, storage: Storage) -> None:
     global _db, _storage
     _db = db
     _storage = storage
@@ -42,7 +42,7 @@ def current_db() -> Database:
     return _db
 
 
-def current_storage() -> LocalStorage:
+def current_storage() -> Storage:
     if _storage is None:
         from catalog.core.errors import CatalogError
 

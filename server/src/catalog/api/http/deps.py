@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from catalog.adapters.storage.local import LocalStorage
+from catalog.adapters.storage.base import Storage
 from catalog.core.auth import ALL_SCOPES, OSS_ACCOUNT, Principal, resolve
 from catalog.core.errors import CatalogError
 from catalog.core.settings import Settings
@@ -27,7 +27,7 @@ def get_db(request: Request) -> Database:
     return database
 
 
-def get_storage(request: Request) -> LocalStorage:
+def get_storage(request: Request) -> Storage:
     storage = getattr(request.app.state, "storage", None)
     if storage is None:
         raise CatalogError("unavailable", "storage is not configured")
@@ -74,5 +74,5 @@ def base_url(request: Request, settings: Settings) -> str:
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 DatabaseDep = Annotated[Database, Depends(get_db)]
-StorageDep = Annotated[LocalStorage, Depends(get_storage)]
+StorageDep = Annotated[Storage, Depends(get_storage)]
 PrincipalDep = Annotated[Principal, Depends(get_principal)]

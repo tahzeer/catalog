@@ -11,7 +11,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Binding = Literal["required", "disabled"]
 LogFormat = Literal["json", "text"]
-Storage = Literal["local"]
+Storage = Literal["local", "s3"]
 Queue = Literal["postgres"]
 
 
@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     # storage and queue
     data_dir: Path = Path("/var/lib/catalog")
     storage: Storage = "local"
+    s3_endpoint: str = ""
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    s3_bucket: str = "catalog"
+    s3_secure: bool = True
+    s3_region: str = ""
     queue: Queue = "postgres"
 
     # engine
@@ -89,6 +95,11 @@ class Settings(BaseSettings):
 
         if not self.database_url:
             problems.append("DATABASE_URL is required")
+
+        if self.storage == "s3":
+            for name in ("s3_endpoint", "s3_access_key", "s3_secret_key", "s3_bucket"):
+                if not getattr(self, name):
+                    problems.append(f"CATALOG_{name.upper()} is required when storage is s3")
 
         if self.auth == "disabled" and not is_loopback(self.listen):
             problems.append(

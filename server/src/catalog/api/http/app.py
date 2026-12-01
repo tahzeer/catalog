@@ -16,7 +16,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from catalog import __version__
-from catalog.adapters.storage.local import LocalStorage
+from catalog.adapters.storage import build_storage
+from catalog.adapters.storage.base import Storage
 from catalog.api.http.routes import artifacts, health, meta, renders, templates, validate
 from catalog.api.mcp.server import build_http
 from catalog.core.errors import install_handlers
@@ -42,7 +43,7 @@ async def lifespan(app: FastAPI):
         try:
             database = await Database.connect(settings.database_url)
             await database.migrate()
-            storage = LocalStorage(settings.data_dir)
+            storage = build_storage(settings)
             app.state.db = database
             app.state.storage = storage
             set_backend(database, storage)
@@ -64,7 +65,7 @@ async def lifespan(app: FastAPI):
             await app.state.db.close()
 
 
-def _start_runner(app: FastAPI, db: Database, storage: LocalStorage, settings: Settings):
+def _start_runner(app: FastAPI, db: Database, storage: Storage, settings: Settings):
     from catalog.adapters.engine.typst import TypstEngine
     from catalog.domain.queue.runner import Runner
 

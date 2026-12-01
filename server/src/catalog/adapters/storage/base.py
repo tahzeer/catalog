@@ -1,4 +1,8 @@
-"""Content-addressed blob storage."""
+"""Storage contract.
+
+Keys are slash-separated paths inside one bucket or one directory. Nothing here
+knows whether the bytes live on a disk or in object storage.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +20,14 @@ class Storage(Protocol):
 
     async def size(self, key: str) -> int: ...
 
+    async def list(self, prefix: str) -> list[str]:
+        """Every key under a prefix, relative to the storage root."""
+        ...
+
+    async def presigned_url(self, key: str, expires: int) -> str | None:
+        """A time-limited URL, or None when the backend streams bytes instead."""
+        ...
+
 
 def artifact_key(sha256_hex: str) -> str:
     return f"artifacts/{sha256_hex}"
@@ -30,5 +42,4 @@ def blob_prefix(content_hash: str) -> str:
 
 
 def data_key(sha256_hex: str) -> str:
-    """Canonical render payload, content-addressed and out of the database."""
     return f"data/{sha256_hex}"

@@ -12,8 +12,7 @@ from typing import Any
 
 import asyncpg
 
-from catalog.adapters.storage.base import blob_prefix, source_key
-from catalog.adapters.storage.local import LocalStorage
+from catalog.adapters.storage.base import Storage, blob_prefix, source_key
 from catalog.core.errors import CatalogError, FieldError
 from catalog.core.ids import uuid7
 from catalog.db import Database
@@ -77,7 +76,7 @@ def read_tree(root: Path) -> dict[str, bytes]:
 
 async def publish(
     db: Database,
-    storage: LocalStorage,
+    storage: Storage,
     *,
     account_id: str,
     namespace: str,
@@ -271,13 +270,10 @@ async def _fetch_version(
     )
 
 
-async def load_files(storage: LocalStorage, record: VersionRecord) -> dict[str, bytes]:
-    root = storage.path(record.blob_key)
-    files: dict[str, bytes] = {}
-    for path in sorted(root.rglob("*")):
-        if path.is_file():
-            files[path.relative_to(root).as_posix()] = path.read_bytes()
-    return files
+async def load_files(storage: Storage, record: VersionRecord) -> dict[str, bytes]:
+    head = record.blob_key.rstrip("/") + "/"
+    keys = await storage.list(record.blob_key)
+    return {key[len(head) :]: await storage.get(key) for key in sorted(keys)}
 
 
 async def list_templates(db: Database, *, query: str | None = None, limit: int = 50) -> list[dict]:

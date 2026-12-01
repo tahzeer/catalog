@@ -11,8 +11,6 @@ import os
 import tempfile
 from pathlib import Path
 
-from catalog.adapters.storage.base import blob_prefix, source_key  # noqa: F401
-
 
 class LocalStorage:
     def __init__(self, root: Path) -> None:
@@ -30,8 +28,7 @@ class LocalStorage:
         return candidate
 
     async def put(self, key: str, data: bytes) -> str:
-        target = self.path(key)
-        await asyncio.to_thread(self._write_atomic, target, data)
+        await asyncio.to_thread(self._write_atomic, self.path(key), data)
         return key
 
     async def get(self, key: str) -> bytes:
@@ -46,6 +43,24 @@ class LocalStorage:
 
     async def size(self, key: str) -> int:
         return await asyncio.to_thread(lambda: self.path(key).stat().st_size)
+
+    async def list(self, prefix: str) -> list[str]:
+        base = self.path(prefix)
+
+        def walk() -> list[str]:
+            if not base.is_dir():
+                return []
+            head = prefix.rstrip("/")
+            return [
+                f"{head}/{item.relative_to(base).as_posix()}"
+                for item in sorted(base.rglob("*"))
+                if item.is_file()
+            ]
+
+        return await asyncio.to_thread(walk)
+
+    async def presigned_url(self, key: str, expires: int) -> str | None:
+        return None
 
     async def delete_prefix(self, prefix: str) -> int:
         base = self.path(prefix)

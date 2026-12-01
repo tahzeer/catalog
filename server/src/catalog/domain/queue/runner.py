@@ -22,8 +22,7 @@ from catalog.adapters.engine.base import (
     EngineLimitError,
     Limits,
 )
-from catalog.adapters.storage.base import artifact_key, data_key
-from catalog.adapters.storage.local import LocalStorage
+from catalog.adapters.storage.base import Storage, artifact_key, data_key
 from catalog.core import hashing
 from catalog.core.errors import CatalogError
 from catalog.core.ids import uuid7
@@ -42,7 +41,7 @@ class Runner:
     def __init__(
         self,
         db: Database,
-        storage: LocalStorage,
+        storage: Storage,
         engine: Engine,
         settings: Settings,
     ) -> None:
@@ -218,14 +217,11 @@ class Runner:
                 await heartbeat
 
     async def _load_files(self, blob_key: str) -> dict[str, bytes]:
-        root = self._storage.path(blob_key)
-        files: dict[str, bytes] = {}
-        for path in sorted(root.rglob("*")):
-            if path.is_file():
-                files[path.relative_to(root).as_posix()] = path.read_bytes()
-        if not files:
+        head = blob_key.rstrip("/") + "/"
+        keys = await self._storage.list(blob_key)
+        if not keys:
             raise CatalogError("internal", "template blob is empty")
-        return files
+        return {key[len(head) :]: await self._storage.get(key) for key in sorted(keys)}
 
     async def _compile(
         self, version: asyncpg.Record, files: dict[str, bytes], row: asyncpg.Record
