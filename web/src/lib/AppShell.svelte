@@ -4,9 +4,9 @@
   let { children } = $props();
 
   const nav = [
-    { href: "/", label: "Templates", icon: "grid" },
-    { href: "/renders", label: "Renders", icon: "list" },
-    { href: "/settings", label: "Settings", icon: "cog" }
+    { href: "/", label: "Templates" },
+    { href: "/renders", label: "Renders" },
+    { href: "/settings", label: "Settings" }
   ];
 
   const titles: Record<string, string> = {
@@ -21,10 +21,10 @@
 
 <div class="shell">
   <aside class="sidebar">
-    <div class="brand">
+    <a class="brand" href="/">
       <span class="mark"></span>
       <span>Catalog</span>
-    </div>
+    </a>
 
     <nav>
       {#each nav as item}
@@ -35,18 +35,17 @@
             : current.startsWith(item.href)}
           href={item.href}
         >
-          <span class="icon" data-icon={item.icon}></span>
           {item.label}
         </a>
       {/each}
     </nav>
 
-    <div class="sidebar-footer">
-      <span class="section-label">Instance</span>
-      <a class="nav-item" href="/settings">
+    <div class="footer">
+      <span class="label">Instance</span>
+      <span class="row" style="gap: 8px">
         <span class="dot"></span>
-        Local
-      </a>
+        <span>Local</span>
+      </span>
     </div>
   </aside>
 
@@ -68,8 +67,8 @@
   .sidebar {
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    padding: 18px 12px;
+    gap: 24px;
+    padding: 20px 14px;
     background: var(--surface);
     border-right: 1px solid var(--border);
     position: sticky;
@@ -81,36 +80,37 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 4px 10px 10px;
+    padding: 2px 6px;
     font-weight: 580;
-    font-size: 14.5px;
-    letter-spacing: -0.01em;
+    font-size: 15px;
+    letter-spacing: -0.015em;
   }
 
   .mark {
-    width: 18px;
-    height: 18px;
-    border-radius: 6px;
-    background: linear-gradient(135deg, #7cc4ff, #0a7aff 65%, #0057c2);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    background: linear-gradient(140deg, #8cc8ff 0%, #0a7aff 52%, #0050b8 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
   }
 
   nav {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 1px;
   }
 
   .nav-item {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 34px;
+    height: 33px;
     padding: 0 10px;
     border-radius: var(--radius);
     color: var(--text-muted);
     font-size: 13.5px;
-    font-weight: 480;
+    font-weight: 470;
+    transition: background 0.12s ease, color 0.12s ease;
   }
 
   .nav-item:hover {
@@ -121,48 +121,40 @@
   .nav-item.active {
     background: #f1f2f4;
     color: var(--text);
-    font-weight: 520;
+    font-weight: 530;
   }
 
-  .icon {
-    width: 16px;
-    height: 16px;
-    background: currentColor;
-    opacity: 0.55;
-    mask-size: 16px;
-    mask-repeat: no-repeat;
-    mask-position: center;
+  .nav-item.active::before {
+    content: "";
+    position: absolute;
+    left: -14px;
+    top: 9px;
+    bottom: 9px;
+    width: 2px;
+    border-radius: 0 2px 2px 0;
+    background: var(--accent);
   }
 
-  .nav-item.active .icon {
-    opacity: 0.85;
-  }
-
-  .icon[data-icon="grid"] {
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.5' y='1.5' width='5.5' height='5.5' rx='1.5'/%3E%3Crect x='9' y='1.5' width='5.5' height='5.5' rx='1.5'/%3E%3Crect x='1.5' y='9' width='5.5' height='5.5' rx='1.5'/%3E%3Crect x='9' y='9' width='5.5' height='5.5' rx='1.5'/%3E%3C/svg%3E");
-  }
-
-  .icon[data-icon="list"] {
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.5' y='2.5' width='13' height='2' rx='1'/%3E%3Crect x='1.5' y='7' width='13' height='2' rx='1'/%3E%3Crect x='1.5' y='11.5' width='13' height='2' rx='1'/%3E%3C/svg%3E");
-  }
-
-  .icon[data-icon="cog"] {
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Zm0 1.6a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z'/%3E%3Cpath d='M7.1 1.2h1.8l.3 1.6c.4.1.8.3 1.2.6l1.5-.7 1.3 1.3-.7 1.5c.3.4.4.8.6 1.2l1.6.3v1.8l-1.6.3c-.1.4-.3.8-.6 1.2l.7 1.5-1.3 1.3-1.5-.7c-.4.3-.8.4-1.2.6l-.3 1.6H7.1l-.3-1.6c-.4-.1-.8-.3-1.2-.6l-1.5.7-1.3-1.3.7-1.5c-.3-.4-.4-.8-.6-1.2l-1.6-.3V7.1l1.6-.3c.1-.4.3-.8.6-1.2l-.7-1.5 1.3-1.3 1.5.7c.4-.3.8-.4 1.2-.6l.3-1.6Z'/%3E%3C/svg%3E");
-  }
-
-  .sidebar-footer {
+  .footer {
     margin-top: auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     padding: 0 10px 4px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .label {
+    font-size: 12px;
+    color: var(--text-subtle);
   }
 
   .dot {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
-    background: #7bd3a4;
+    background: #63c78f;
   }
 
   main {
@@ -172,9 +164,7 @@
   .topbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    height: 64px;
+    height: 60px;
     padding: 0 32px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
