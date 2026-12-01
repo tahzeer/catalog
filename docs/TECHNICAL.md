@@ -341,13 +341,13 @@ for developing it.
 | Area | State |
 |---|---|
 | Configuration, errors, ids, canonical JSON, hashing, logging | implemented |
-| CLI: `serve`, `config check`, `healthcheck`, `doctor` | implemented |
-| HTTP: `/healthz`, `/readyz`, `/v1/meta` | implemented |
-| Engine adapter, determinism harness | planned |
-| Registry, publish checks, migrations | planned |
-| Job model, render and batch endpoints | planned |
+| CLI: `serve`, `migrate`, `publish`, `render`, `admin bootstrap`, `config check` | implemented |
+| HTTP: health, readiness, meta, templates, validate, renders, artifacts | implemented |
+| Engine adapter, diagnostics, determinism harness | implemented except the two-runner CI job |
+| Schema, migrations, render journal, cache | implemented |
+| Batch endpoints, yank, key management over HTTP, template writes | planned |
 | MCP server | planned |
 | Web gallery and schema viewer | placeholder |
 
 Anything marked planned fails with a clear message rather than pretending to
-work. `catalog serve --migrate` refuses until migrations exist.
+work.
