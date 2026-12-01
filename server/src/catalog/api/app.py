@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from catalog import __version__
-from catalog.api.routes import artifacts, health, meta, renders, templates, validate
+from catalog.api.routes import artifacts, health, mcp, meta, renders, templates, validate
 from catalog.api.runtime import set_settings
 from catalog.db import Database
 from catalog.errors import install_handlers
@@ -83,7 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_handlers(app)
     _install_request_logging(app)
 
-    for module in (health, meta, templates, validate, renders, artifacts):
+    for module in (health, meta, templates, validate, renders, artifacts, mcp):
         app.include_router(module.router)
 
     _install_static(app)

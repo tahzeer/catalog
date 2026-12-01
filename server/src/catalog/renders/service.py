@@ -7,7 +7,7 @@ caller can choose between a synchronous response and a handle.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import asyncpg
@@ -26,11 +26,11 @@ from catalog.storage.local import LocalStorage
 @dataclass(frozen=True)
 class RenderRequest:
     template: str
-    data: dict[str, Any]
     version: str | None = None
     channel: str | None = None
     format: str = "pdf"
     options: dict[str, Any] | None = None
+    data: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -289,3 +289,152 @@ __all__ = [
     "to_public",
     "wait_for",
 ]
+
+
+async def prepare_batch(
+    db: Database,
+    storage: LocalStorage,
+    settings: Settings,
+    *,
+    account_id: str,
+    api_key_id: str | None,
+    request: RenderRequest,
+    items: list[dict[str, Any]],
+) -> tuple[str, list[PreparedRender]]:
+    if not items:
+        raise CatalogError("bad-request", "items must not be empty")
+    if len(items) > settings.max_batch_items:
+        raise CatalogError(
+            "payload-too-large",
+            f"batch has {len(items)} items, limit is {settings.max_batch_items}",
+        )
+
+    namespace, slug = split_template(request.template)
+    version = await repository.resolve(
+        db, namespace=namespace, slug=slug, version=request.version, channel=request.channel
+    )
+
+    errors: list[FieldError] = []
+    for index, item in enumerate(items):
+        for error in repository.validation_errors(version.schema, item.get("data", {})):
+            errors.append(
+                FieldError(
+                    pointer=f"/items/{index}{error.pointer if error.pointer != '/' else ''}",
+                    keyword=error.keyword,
+                    message=error.message,
+                )
+            )
+    if errors:
+        count = len(errors)
+        detail = f"{count} field{'s are' if count != 1 else ' is'} invalid"
+        raise CatalogError("schema-invalid", detail, errors=errors)
+
+    batch_id = str(uuid7())
+    await db.execute(
+        """
+        insert into batches (id, account_id, template_version_id, api_key_id, format, options, total)
+        values ($1, $2, $3, $4, $5, $6, $7)
+        """,
+        batch_id,
+        account_id,
+        version.id,
+        api_key_id,
+        request.format,
+        json.dumps(request.options or {}),
+        len(items),
+    )
+
+    prepared: list[PreparedRender] = []
+    for index, item in enumerate(items):
+        prepared.append(
+            await prepare(
+                db,
+                storage,
+                settings,
+                account_id=account_id,
+                api_key_id=api_key_id,
+                request=RenderRequest(
+                    template=request.template,
+                    version=version.version,
+                    format=request.format,
+                    data=item.get("data", {}),
+                    options=request.options,
+                ),
+                batch_id=batch_id,
+                item_index=index,
+            )
+        )
+    return batch_id, prepared
+
+
+async def fetch_batch(db: Database, batch_id: str) -> asyncpg.Record | None:
+    return await db.fetchrow(
+        """
+        select b.*, t.namespace, t.slug, v.version as version
+          from batches b
+          join template_versions v on v.id = b.template_version_id
+          join templates t on t.id = v.template_id
+         where b.id = $1
+        """,
+        batch_id,
+    )
+
+
+async def batch_items(db: Database, batch_id: str) -> list[asyncpg.Record]:
+    return await db.fetch(
+        """
+        select r.*, t.namespace, t.slug, v.version as version,
+               a.sha256 as artifact_sha256, a.size_bytes as artifact_bytes,
+               a.content_type as artifact_content_type, a.page_count as artifact_page_count
+          from renders r
+          join template_versions v on v.id = r.template_version_id
+          join templates t on t.id = v.template_id
+          left join artifacts a on a.id = r.artifact_id
+         where r.batch_id = $1
+         order by r.item_index
+        """,
+        batch_id,
+    )
+
+
+async def to_public_batch(
+    db: Database, batch_id: str, *, settings: Settings, base_url: str
+) -> dict[str, Any]:
+    batch = await fetch_batch(db, batch_id)
+    if batch is None:
+        raise CatalogError("not-found", f"batch {batch_id} not found")
+
+    rows = await batch_items(db, batch_id)
+    succeeded = sum(1 for row in rows if row["status"] == "succeeded")
+    failed = sum(1 for row in rows if row["status"] in ("failed", "canceled"))
+    pending = len(rows) - succeeded - failed
+
+    if pending == 0 and batch["status"] != "completed":
+        await db.execute(
+            "update batches set status = 'completed', succeeded = $2, failed = $3, finished_at = now() where id = $1",
+            batch_id,
+            succeeded,
+            failed,
+        )
+    elif pending and batch["status"] == "queued":
+        await db.execute("update batches set status = 'running' where id = $1", batch_id)
+
+    status = "completed" if pending == 0 else ("running" if succeeded or failed else "queued")
+
+    payload: dict[str, Any] = {
+        "id": batch_id,
+        "status": status,
+        "template": f"{batch['namespace']}/{batch['slug']}",
+        "version": batch["version"],
+        "format": batch["format"],
+        "total": len(rows),
+        "succeeded": succeeded,
+        "failed": failed,
+        "pending": pending,
+        "items": [to_public(row, settings=settings, base_url=base_url) for row in rows],
+    }
+    if pending == 0 and succeeded:
+        payload["archive"] = {
+            "url": f"{base_url}/v1/renders/batch/{batch_id}/archive",
+        }
+    return payload
