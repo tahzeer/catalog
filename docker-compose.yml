@@ -1,0 +1,66 @@
+name: catalog
+
+x-catalog: &catalog
+  image: ghcr.io/tahzeer/catalog:${CATALOG_VERSION:-0.1.0}
+  environment:
+    DATABASE_URL: postgresql://catalog:${POSTGRES_PASSWORD:-catalog}@db:5432/catalog
+    CATALOG_LISTEN: 0.0.0.0
+    CATALOG_DATA_DIR: /var/lib/catalog
+    CATALOG_STORAGE: local
+    CATALOG_QUEUE: postgres
+    CATALOG_BASE_URL: ${CATALOG_BASE_URL:-http://localhost:8080}
+    CATALOG_WORKERS: ${CATALOG_WORKERS:-2}
+    CATALOG_LOG_FORMAT: ${CATALOG_LOG_FORMAT:-json}
+  volumes:
+    - catalog-data:/var/lib/catalog
+  restart: unless-stopped
+  stop_grace_period: 30s
+  networks: [internal]
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: catalog
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-catalog}
+      POSTGRES_DB: catalog
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalog -d catalog"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    networks: [internal]
+
+  catalog:
+    <<: *catalog
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["serve", "--migrate"]
+    ports:
+      - "${CATALOG_BIND:-127.0.0.1}:${CATALOG_PORT:-8080}:8080"
+
+  # Optional compile workers. Use when accepting templates you did not write.
+  worker:
+    <<: *catalog
+    profiles: ["worker"]
+    command: ["worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+
+networks:
+  internal:
+    internal: true
+
+volumes:
+  pgdata:
+  catalog-data:
