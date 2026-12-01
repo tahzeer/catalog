@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from catalog.storage.local import LocalStorage
+from catalog.adapters.storage.local import LocalStorage
 
 
 async def test_put_get_roundtrip(tmp_path: Path) -> None:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from catalog.canonical import CanonicalizationError, canonical_bytes, canonicalize
+from catalog.core.canonical import CanonicalizationError, canonical_bytes, canonicalize
 
 
 def test_keys_are_sorted() -> None:

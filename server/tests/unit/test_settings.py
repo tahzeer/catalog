@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from catalog.settings import Settings, is_loopback
+from catalog.core.settings import Settings, is_loopback
 
 
 def make(**overrides: object) -> Settings:

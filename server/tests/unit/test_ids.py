@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 
-from catalog.ids import KINDS, decode, encode, new_id, parse_id, uuid7
+from catalog.core.ids import KINDS, decode, encode, new_id, parse_id, uuid7
 
 
 def test_uuid7_version_and_variant() -> None:

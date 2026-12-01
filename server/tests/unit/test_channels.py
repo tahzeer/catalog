@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from catalog.registry.channels import is_forward, resolve
+from catalog.domain.registry.channels import is_forward, resolve
 
 
 def test_empty_template_has_no_channels() -> None:

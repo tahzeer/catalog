@@ -11,8 +11,8 @@ from typing import Any
 import typer
 
 from catalog import __version__
-from catalog.canonical import canonical_bytes
-from catalog.settings import Settings, load_settings
+from catalog.core.canonical import canonical_bytes
+from catalog.core.settings import Settings, load_settings
 
 app = typer.Typer(
     add_completion=False,
@@ -75,7 +75,7 @@ def serve(
     import uvicorn
 
     uvicorn.run(
-        "catalog.api.app:create_app",
+        "catalog.api.http.app:create_app",
         factory=True,
         host=settings.listen,
         port=settings.port,
@@ -97,9 +97,9 @@ def worker() -> None:
 async def _worker(settings: Settings) -> None:
     import contextlib
 
-    from catalog.engine.typst import TypstEngine
-    from catalog.queue.runner import Runner
-    from catalog.storage.local import LocalStorage
+    from catalog.adapters.engine.typst import TypstEngine
+    from catalog.adapters.storage.local import LocalStorage
+    from catalog.domain.queue.runner import Runner
 
     db = await _database(settings)
     if db is None:
@@ -148,10 +148,10 @@ def publish(
 
 
 async def _publish(settings: Settings, directory: Path, namespace: str, slug: str | None) -> None:
-    from catalog.engine.base import CompileError, CompileInput
-    from catalog.engine.typst import TypstEngine
-    from catalog.registry import repository
-    from catalog.storage.local import LocalStorage
+    from catalog.adapters.engine.base import CompileError, CompileInput
+    from catalog.adapters.engine.typst import TypstEngine
+    from catalog.adapters.storage.local import LocalStorage
+    from catalog.domain.registry import repository
 
     root = directory.resolve()
     if not (root / "catalog.json").is_file():
@@ -215,7 +215,7 @@ async def _publish(settings: Settings, directory: Path, namespace: str, slug: st
             typer.secho(f"error: {problem}", fg=typer.colors.RED, err=True)
         raise typer.Exit(2)
 
-    from catalog.auth import OSS_ACCOUNT
+    from catalog.core.auth import OSS_ACCOUNT
 
     db = await _database(settings)
     if db is None:
@@ -267,9 +267,9 @@ async def _render_local(
 ) -> None:
     import tempfile
 
-    from catalog.engine.base import CompileError, CompileInput
-    from catalog.engine.typst import TypstEngine
-    from catalog.registry import repository
+    from catalog.adapters.engine.base import CompileError, CompileInput
+    from catalog.adapters.engine.typst import TypstEngine
+    from catalog.domain.registry import repository
 
     root = Path(directory).resolve()
     files = repository.read_tree(root)
@@ -376,8 +376,8 @@ def bootstrap(
 
 
 async def _bootstrap(settings: Settings, name: str, print_key: bool) -> None:
-    from catalog.api.deps import pepper
-    from catalog.auth import ALL_SCOPES, OSS_ACCOUNT, create_key
+    from catalog.api.http.deps import pepper
+    from catalog.core.auth import ALL_SCOPES, OSS_ACCOUNT, create_key
 
     db = await _database(settings)
     if db is None:

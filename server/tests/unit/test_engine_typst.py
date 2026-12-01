@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from catalog.engine.base import CompileError, CompileInput, Limits
-from catalog.engine.typst import TypstEngine
+from catalog.adapters.engine.base import CompileError, CompileInput, Limits
+from catalog.adapters.engine.typst import TypstEngine
 
 pytestmark = pytest.mark.skipif(shutil.which("typst") is None, reason="typst not installed")
 

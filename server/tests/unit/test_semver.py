@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from catalog.registry.semver import (
+from catalog.domain.registry.semver import (
     InvalidVersion,
     bump_kind,
     is_valid,

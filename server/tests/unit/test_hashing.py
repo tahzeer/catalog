@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from catalog.hashing import (
+from catalog.core.hashing import (
     content_hash,
     data_hash,
     sha256_hex,

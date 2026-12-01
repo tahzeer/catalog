@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
+from catalog.adapters.engine.typst import TypstEngine
+from catalog.adapters.storage.local import LocalStorage
+from catalog.core.errors import CatalogError
+from catalog.core.settings import Settings
 from catalog.db import Database
-from catalog.engine.typst import TypstEngine
-from catalog.errors import CatalogError
-from catalog.queue.runner import Runner
-from catalog.registry import repository
-from catalog.renders import service
-from catalog.settings import Settings
-from catalog.storage.local import LocalStorage
+from catalog.domain.queue.runner import Runner
+from catalog.domain.registry import repository
+from catalog.domain.renders import service
 
 pytestmark = [
     pytest.mark.skipif(

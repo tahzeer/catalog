@@ -312,7 +312,7 @@ Logs are JSON with ids, counts and timings. No payloads, no document text.
 
 ```
 catalog/
-  server/        engine, registry, api, queue, cli
+  server/        the python package
   web/           static gallery and schema viewer
   templates/     first-party templates
   docs/          this file, the security policy, ADRs
@@ -320,6 +320,21 @@ catalog/
   docker-compose.yml
   docker-compose.dev.yml
 ```
+
+Inside `server/src/catalog/` the layers are explicit, outermost last:
+
+```
+core/            settings, errors, ids, canonical, hashing, logging, auth
+db.py            the database handle, with migrations/ beside it
+adapters/        external systems: engine/ (Typst), storage/ (files)
+domain/          rules: registry/, renders/, queue/
+api/http/        transport: app, dependencies, routes
+api/mcp/         transport: the fastmcp server
+cli.py           the other entrypoint
+```
+
+A module may import from a layer above it and never from one below. `core` imports
+nothing from the package; `api` may import from everything.
 
 `server/` is managed by uv, `web/` by npm. Neither toolchain reaches into the
 other.
