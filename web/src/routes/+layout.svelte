@@ -1,10 +1,11 @@
 <script lang="ts">
-  import "../app.css";
-  import AppShell from "$lib/AppShell.svelte";
+	import "../app.css";
+	import type { LayoutProps } from "./$types";
+	import Shell from "#lib/Shell.svelte";
 
-  let { children } = $props();
+	let { children }: LayoutProps = $props();
 </script>
 
-<AppShell>
-  {@render children()}
-</AppShell>
+<Shell>
+	{@render children()}
+</Shell>

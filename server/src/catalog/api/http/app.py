@@ -18,7 +18,15 @@ from fastapi.staticfiles import StaticFiles
 from catalog import __version__
 from catalog.adapters.storage import build_storage
 from catalog.adapters.storage.base import Storage
-from catalog.api.http.routes import artifacts, health, meta, renders, templates, validate
+from catalog.api.http.routes import (
+    artifacts,
+    health,
+    meta,
+    preview,
+    renders,
+    templates,
+    validate,
+)
 from catalog.api.mcp.server import build_http
 from catalog.core.errors import install_handlers
 from catalog.core.ids import new_id
@@ -90,7 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_handlers(app)
     _install_request_logging(app)
 
-    for module in (health, meta, templates, validate, renders, artifacts):
+    for module in (health, meta, templates, validate, preview, renders, artifacts):
         app.include_router(module.router)
 
     mcp_app, mcp_lifespan = build_http()

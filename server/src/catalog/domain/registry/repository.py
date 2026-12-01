@@ -83,12 +83,33 @@ async def publish(
     slug: str,
     directory: Path,
     engine_id: str,
+    changelog: str = "",
 ) -> VersionRecord:
-    """Store a template directory and publish it.
+    """Store a template directory and publish it."""
+    return await publish_files(
+        db,
+        storage,
+        account_id=account_id,
+        namespace=namespace,
+        slug=slug,
+        files=read_tree(directory),
+        engine_id=engine_id,
+        changelog=changelog,
+    )
 
-    The CLI runs the check pipeline first.
-    """
-    files = read_tree(directory)
+
+async def publish_files(
+    db: Database,
+    storage: Storage,
+    *,
+    account_id: str,
+    namespace: str,
+    slug: str,
+    files: dict[str, bytes],
+    engine_id: str,
+    changelog: str = "",
+) -> VersionRecord:
+    """Store an in-memory package and publish it."""
     missing = [name for name in _REQUIRED_FILES if name not in files]
     if missing:
         raise CatalogError("bad-request", f"missing required files: {', '.join(missing)}")

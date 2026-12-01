@@ -223,13 +223,17 @@ GET  /v1/renders/batch/{id}/archive
 GET  /v1/artifacts/{sha256}       signed download
 POST /v1/validate                 schema check, no compile
 GET  /v1/templates                list and search
-GET  /v1/templates/{ns}/{slug}    template and channels
+GET  /v1/templates/{ns}/{slug}    template, channels and versions
 GET  /v1/templates/{ns}/{slug}/versions
 GET  /v1/templates/{ns}/{slug}/versions/{version}
 GET  /v1/templates/{ns}/{slug}/versions/{version}/schema
+GET  /v1/templates/{ns}/{slug}/files                  editable text files
 GET  /v1/templates/{ns}/{slug}/versions/{version}/source
-POST /v1/templates/{ns}/{slug}/versions
-POST /v1/templates/{ns}/{slug}/versions?dry_run=true
+POST /v1/templates/{ns}/{slug}/versions               publish a package as json
+POST /v1/templates/{ns}/{slug}/versions/{version}/yank
+PATCH /v1/templates/{ns}/{slug}
+DELETE /v1/templates/{ns}/{slug}
+POST /v1/preview                  compile a candidate package, return svg
 PATCH /v1/templates/{ns}/{slug}
 DELETE /v1/templates/{ns}/{slug}
 POST /v1/templates/{ns}/{slug}/versions/{version}/yank
@@ -341,6 +345,16 @@ nothing from the package; `api` may import from everything.
 `server/` is managed by uv, `web/` by npm. Neither toolchain reaches into the
 other.
 
+## The web app
+
+SvelteKit with the static adapter, Tailwind v4, served by FastAPI from the image.
+
+The editor writes the package in the browser and asks the server to compile it.
+A browser-side Typst build would be faster, but it would be a second compiler
+version, and a preview that disagrees with the published artifact is worse than
+a slow one. `POST /v1/preview` runs the same pinned binary as a real render and
+returns page one as SVG.
+
 ## Development
 
 ```bash
@@ -365,7 +379,7 @@ for developing it.
 | Batch endpoints | implemented |
 | Storage adapters: local volume, S3 via MinIO SDK | implemented |
 | MCP server (fastmcp, seven tools) | implemented |
-| Web gallery, schema viewer, render log, settings | implemented |
+| Web: gallery, template detail, editor with live preview, publish, render log, settings | implemented |
 | Yank, key management over HTTP, template writes | planned |
 
 Anything marked planned fails with a clear message rather than pretending to
