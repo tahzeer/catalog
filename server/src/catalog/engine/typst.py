@@ -1,8 +1,7 @@
 """Typst adapter.
 
-Typst runs as a subprocess, never as a library. That keeps the pinned binary
-exactly the pinned binary, gives real timeout and kill semantics, and means a
-crash in the compiler cannot take the API down with it.
+A subprocess, never a library: the pinned binary stays exact and a compiler
+crash cannot take the API down.
 """
 
 from __future__ import annotations

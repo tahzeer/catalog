@@ -27,3 +27,8 @@ def source_key(sha256_hex: str) -> str:
 
 def blob_prefix(content_hash: str) -> str:
     return f"blobs/{content_hash.replace('sha256:', '')}"
+
+
+def data_key(sha256_hex: str) -> str:
+    """Canonical render payload, content-addressed and out of the database."""
+    return f"data/{sha256_hex}"

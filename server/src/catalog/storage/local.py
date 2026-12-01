@@ -1,8 +1,7 @@
 """Filesystem storage.
 
-Writes are atomic: a temporary file in the same directory, then ``os.replace``.
-A reader never sees a half-written artifact, and a crash leaves at most a temp
-file that the next write overwrites.
+Writes go through a temp file and ``os.replace`` so a reader never sees a
+half-written artifact.
 """
 
 from __future__ import annotations

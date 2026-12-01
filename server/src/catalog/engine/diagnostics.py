@@ -1,14 +1,7 @@
-"""Turn compiler output into structured diagnostics.
+"""Structured compiler diagnostics.
 
-Typst prints diagnostics to stderr in a small, stable shape:
-
-    error: unknown variable: total
-      ┌─ main.typ:14:3
-      │
-
-A string blob would be enough for a human and useless for anything else. The
-same array feeds the CLI, the web UI, and the repair loop that will drive
-template authoring, so the structure is a requirement rather than a nicety.
+One array feeds the CLI, the web UI, and any repair loop, so it is parsed rather
+than passed through as text.
 """
 
 from __future__ import annotations
