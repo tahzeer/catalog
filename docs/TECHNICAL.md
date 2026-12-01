@@ -21,6 +21,28 @@ catalog worker    compile runner only
 catalog render    local render, no server
 ```
 
+```mermaid
+flowchart LR
+  subgraph clients[Clients]
+    web[Browser]
+    cli[CLI]
+    agent[MCP client]
+  end
+
+  api["catalog serve<br/>API + runner + static web"]
+  worker["catalog worker<br/>runner only"]
+  db[("Postgres<br/>metadata, jobs, cache")]
+  vol[("Volume<br/>blobs, artifacts")]
+
+  web --> api
+  cli --> api
+  agent --> api
+  api --> db
+  api --> vol
+  worker --> db
+  worker --> vol
+```
+
 `serve` and `worker` are the same code. `worker` exists so a deployment that
 accepts templates it did not write can run compiles in a container with no
 inbound traffic and no network route.
@@ -43,9 +65,21 @@ hosted deployment can add them without touching call sites.
 
 ## Render pipeline
 
-```
-auth -> resolve -> validate -> canonicalize -> hash -> cache
-     -> enqueue -> compile -> post-process -> store -> record
+```mermaid
+flowchart TD
+  A["POST /v1/renders"] --> B{"Resolve version or channel"}
+  B --> C{"Validate against schema"}
+  C -->|invalid| E["422 with JSON Pointers"]
+  C -->|valid| D["Canonicalize data"]
+  D --> F["Hash: version, data, format, engine, options"]
+  F --> G{"Cache hit"}
+  G -->|yes| H["Return artifact"]
+  G -->|no| I["Insert job row"]
+  I --> J["Runner claims with SKIP LOCKED"]
+  J --> K["Compile in a Typst subprocess"]
+  K --> L["Store artifact"]
+  L --> M["Record usage"]
+  M --> H
 ```
 
 1. **Resolve.** Template and either an exact version or a channel
@@ -77,6 +111,37 @@ The server waits up to the budget. Finished means `200` with the artifact.
 Still running means `202` with `Location` and `Retry-After`. A slow document is
 never a `504`.
 
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Client
+  participant A as API
+  participant Q as Postgres
+  participant W as Runner
+
+  C->>A: POST /v1/renders (Prefer: wait=30)
+  A->>Q: validate, canonicalize, hash, cache lookup
+
+  alt cache hit
+    Q-->>A: existing artifact
+    A-->>C: 200 with artifact
+  else cache miss
+    A->>Q: insert job, then NOTIFY catalog_jobs
+    Q-->>W: wake
+    W->>Q: claim with SKIP LOCKED
+    W->>W: compile
+
+    alt finished inside the budget
+      W->>Q: mark succeeded
+      A-->>C: 200 with artifact
+    else budget expired
+      A-->>C: 202 + Location + Retry-After
+      C->>A: GET /v1/renders/{id}
+      A-->>C: 200 once the runner finishes
+    end
+  end
+```
+
 Queue mechanics:
 
 ```sql
@@ -93,6 +158,20 @@ poll covers missed notifications.
 Crash recovery runs on a timer and on boot, in two statements: requeue stale
 rows that still have attempts left, and mark the rest `failed`. Without the
 second statement a job that exhausts its retries sits in `running` forever.
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued
+  queued --> running: runner claims
+  queued --> canceled: client cancels
+  running --> succeeded: artifact stored
+  running --> failed: compile error or timeout
+  running --> queued: heartbeat expired, attempts left
+  running --> failed: heartbeat expired, attempts exhausted
+  succeeded --> [*]
+  failed --> [*]
+  canceled --> [*]
+```
 
 ## Determinism
 
