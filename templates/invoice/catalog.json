@@ -1,0 +1,14 @@
+{
+  "$schema": "https://catalog.dev/schemas/manifest-1.json",
+  "name": "invoice",
+  "version": "1.0.0",
+  "title": "Invoice",
+  "description": "Standard business invoice with line items, tax and payment terms.",
+  "entry": "main.typ",
+  "formats": ["pdf", "svg", "png"],
+  "page": { "size": "a4", "margin": "20mm" },
+  "data": { "schema": "schema.json", "sample": "sample.json" },
+  "fonts": [],
+  "license": "MIT",
+  "tags": ["billing", "finance", "invoice"]
+}
