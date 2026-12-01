@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.pyright/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Build
+dist/
+build/
+*.whl
+
+# Node
+node_modules/
+.svelte-kit/
+web/build/
+web/.svelte-kit/
+*.tsbuildinfo
+
+# Local state
+.env
+.env.local
+data/
+*.sqlite3
+*.log
+
+# Editors
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# OS
+Thumbs.db
