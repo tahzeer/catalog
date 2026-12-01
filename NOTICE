@@ -1,0 +1,28 @@
+# NOTICE
+
+Catalog
+Copyright 2026 Tahzeer
+
+This product includes software developed by third parties.
+
+## Typst
+
+The rendering engine is [Typst](https://typst.app), licensed under Apache-2.0.
+The binary is pinned by version and SHA256 in `Dockerfile`. Each published
+template version records the exact engine id it was built with.
+
+## Fonts
+
+Fonts are never taken from the host system. Each font set is bundled with the
+image and pinned by SHA256. Every font ships with its own license file, listed
+in the `fonts` table (`license` column) and in the per-font `LICENSE` file
+inside the font package. Only OFL or equivalently redistributable licenses are
+accepted.
+
+The current font list is generated at image build time and written to
+`/usr/share/catalog/FONTS.md` inside the image.
+
+## Build dependencies
+
+Python dependencies and their licenses are recorded in `uv.lock` and in the
+image SBOM produced by the release workflow.
