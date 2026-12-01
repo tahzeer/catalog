@@ -118,11 +118,12 @@ def _install_static(app: FastAPI) -> None:
     if not index.is_file():
         return
 
-    app.mount("/assets", StaticFiles(directory=WEB_DIR / "assets"), name="assets")
+    if (WEB_DIR / "_app").is_dir():
+        app.mount("/_app", StaticFiles(directory=WEB_DIR / "_app"), name="app")
 
     @app.get("/{path:path}", include_in_schema=False)
     async def spa(path: str):  # type: ignore[no-untyped-def]
-        if path.startswith(("v1/", "assets/")) or path in {
+        if path.startswith(("v1/", "_app/")) or path in {
             "healthz",
             "readyz",
             "docs",

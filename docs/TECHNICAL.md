@@ -345,9 +345,9 @@ for developing it.
 | HTTP: health, readiness, meta, templates, validate, renders, artifacts | implemented |
 | Engine adapter, diagnostics, determinism harness | implemented except the two-runner CI job |
 | Schema, migrations, render journal, cache | implemented |
-| Batch endpoints, yank, key management over HTTP, template writes | planned |
-| MCP server | planned |
-| Web gallery and schema viewer | placeholder |
+| Batch endpoints, MCP server | implemented |
+| Web gallery, schema viewer, render log, settings | implemented |
+| Yank, key management over HTTP, template writes | planned |
 
 Anything marked planned fails with a clear message rather than pretending to
 work.
