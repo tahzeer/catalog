@@ -1,0 +1,103 @@
+Catalog MCP
+===========
+
+Connect an agent to this instance and let it render documents.
+
+The server speaks MCP over Streamable HTTP at a single endpoint. It is
+stateless, so any number of clients can talk to it, and every reply is a plain
+JSON-RPC response.
+
+
+1. Get a key
+------------
+
+Sign in, open Settings, then API keys, and create one. The key is shown once.
+
+  POST /v1/keys  { "name": "agent", "scopes": ["templates:read", "render"] }
+
+Keep it out of source control. It is a bearer token.
+
+
+2. Point your client at the endpoint
+------------------------------------
+
+Replace the host with your instance. The key goes in the Authorization header.
+
+  {
+    "mcpServers": {
+      "catalog": {
+        "type": "http",
+        "url": "http://localhost:8080/mcp",
+        "headers": {
+          "Authorization": "Bearer cat_..."
+        }
+      }
+    }
+  }
+
+Equivalent command for clients that take one:
+
+  claude mcp add --transport http catalog http://localhost:8080/mcp \
+    --header "Authorization: Bearer cat_..."
+
+
+3. What the agent can call
+--------------------------
+
+  list_templates           query?, limit?
+      Templates with their latest and stable versions.
+
+  get_template_schema      template, version? (default "stable")
+      The JSON Schema a version expects, plus its sample data.
+
+  validate_document_data   template, version?, data
+      Checks data without rendering. Returns {valid, errors[]}, where each
+      error carries a JSON Pointer such as /buyer/tax_id.
+
+  render_document          template, data, version?, format? (pdf | svg | png)
+      One document. Returns a status and, when finished, an artifact URL.
+
+  render_documents         template, items[{data}], version?, format?
+      Many documents from one template. Returns a batch with per-item status.
+
+  get_render               id
+      Poll a document that came back queued.
+
+  get_batch                id
+      Poll a batch. Includes per-item status and an archive URL.
+
+`template` is "namespace/slug", for example "local/resume". `version` accepts
+an exact version like "1.0.0" or a channel name: stable, latest or beta.
+
+
+4. The intended workflow
+------------------------
+
+  list_templates
+    -> get_template_schema
+      -> validate_document_data
+        -> render_document
+          -> get_render (only if the reply said queued)
+
+Validate before rendering. A schema failure costs nothing and returns the exact
+field paths, which is usually enough for the model to repair its own data.
+
+
+5. Calling it by hand
+---------------------
+
+  curl -s -X POST http://localhost:8080/mcp \
+    -H "Authorization: Bearer cat_..." \
+    -H "Content-Type: application/json" \
+    -H "Accept: application/json, text/event-stream" \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+
+
+Notes
+-----
+
+- 401 means the key is missing, wrong, or revoked. There is no anonymous access.
+- Documents are produced by the pinned Typst binary, the same one the dashboard
+  uses, so a document rendered through MCP is byte-identical to one rendered
+  over REST or the CLI.
+- Artifact URLs are absolute and time limited. Hand them to any HTTP client.

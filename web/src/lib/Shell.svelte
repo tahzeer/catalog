@@ -29,9 +29,14 @@
 				href="/templates"
 				class="flex items-center gap-2.5 px-2 text-[15px] font-semibold tracking-[-0.02em]"
 			>
-				<span
-					class="size-[17px] rounded-[5px] bg-[linear-gradient(140deg,#8cc8ff_0%,#0a7aff_52%,#0050b8_100%)] ring-1 ring-white/30 ring-inset"
-				></span>
+<img
+					src="https://cdn.jsdelivr.net/npm/pixelarticons@2.4.2/svg/file-text.svg"
+					alt=""
+					width="20"
+					height="20"
+					class="size-5"
+					style="image-rendering: pixelated"
+				/>
 				<span>Catalog</span>
 			</a>
 
