@@ -8,6 +8,8 @@ Catalog is a self-hosted registry of versioned document templates. Each version
 publishes the JSON Schema its data has to satisfy, the renderer refuses anything
 that does not match, and the same inputs produce the same bytes.
 
+![The template gallery on a demo instance: five templates, each showing its compiled sample, latest version, and page measure](docs/screens/gallery.png)
+
 ## What it does
 
 - `GET /v1/templates/{ns}/{slug}/versions/{version}/schema` returns JSON Schema 2020-12.
@@ -28,6 +30,19 @@ docker compose up -d
 
 Open `http://localhost:8080` and create the owner account. Keys for scripts and
 agents are created under Settings.
+
+## The dashboard
+
+The editor keeps the package files in tabs and compiles them on the server with
+the pinned binary, so the preview is the document you would publish.
+
+![The template editor: catalog, schema, sample and source tabs beside a compiled page preview](docs/screens/editor.png)
+
+A version is immutable, so the detail page resolves one version at a time: its
+rendered sample, its channels, its schema, and the hash of the package that
+produced it.
+
+![The template detail page: rendered sample, channels, and the schema for the selected version](docs/screens/detail.png)
 
 ## Develop it
 
