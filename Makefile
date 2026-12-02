@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-PY := uv --directory python
+PY := uv --directory server
 NPM := npm --prefix web
 
 .PHONY: help install dev test lint fmt type check determinism build up down logs clean web-install web-dev web-build
