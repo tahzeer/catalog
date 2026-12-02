@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Plus, Search } from "@lucide/svelte";
 	import { onMount } from "svelte";
 	import { api, type TemplateSummary } from "#lib/api";
 
@@ -40,16 +41,26 @@
 		</p>
 	</div>
 	<div class="flex items-center gap-2.5">
-		<input
-			class="h-9 w-[220px] rounded-[9px] border border-line-strong bg-surface px-3 text-[13px] outline-none placeholder:text-subtle focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
-			placeholder="Search templates"
-			bind:value={query}
-		/>
+		<div class="relative">
+			<Search
+				size={14}
+				strokeWidth={1.75}
+				class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-subtle"
+				aria-hidden="true"
+			/>
+			<input
+				class="h-9 w-[220px] rounded-[9px] border border-line-strong bg-surface pr-3 pl-8 text-[13px] outline-none placeholder:text-subtle focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
+				placeholder="Search templates"
+				bind:value={query}
+			/>
+		</div>
 		<a
 			href="/new"
-			class="inline-flex h-9 items-center rounded-[9px] bg-ink px-3.5 text-[13px] font-medium text-white hover:bg-[#26262c]"
-			>New template</a
+			class="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-ink px-3.5 text-[13px] font-medium text-white hover:bg-[#26262c]"
 		>
+			<Plus size={14} strokeWidth={2} aria-hidden="true" />
+			New template
+		</a>
 	</div>
 </header>
 

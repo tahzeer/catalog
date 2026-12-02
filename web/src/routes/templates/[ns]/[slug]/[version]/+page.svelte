@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Pencil, Plus } from "@lucide/svelte";
 	import { onMount } from "svelte";
 	import { page } from "$app/state";
 	import { api, type TemplateDetail } from "#lib/api";
@@ -68,13 +69,19 @@
 		</div>
 		<div class="flex items-center gap-2">
 			<a
-				class="inline-flex h-9 items-center rounded-[9px] border border-line-strong bg-surface px-3.5 text-[13px] font-medium hover:bg-sunken"
-				href={`/templates/${detail.namespace}/${detail.slug}/edit`}>Edit</a
+				class="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-line-strong bg-surface px-3.5 text-[13px] font-medium hover:bg-sunken"
+				href={`/templates/${detail.namespace}/${detail.slug}/edit`}
 			>
+				<Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
+				Edit
+			</a>
 			<a
-				class="inline-flex h-9 items-center rounded-[9px] bg-ink px-3.5 text-[13px] font-medium text-white hover:bg-[#26262c]"
-				href={`/templates/${detail.namespace}/${detail.slug}/edit`}>New version</a
+				class="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-ink px-3.5 text-[13px] font-medium text-white hover:bg-[#26262c]"
+				href={`/templates/${detail.namespace}/${detail.slug}/edit`}
 			>
+				<Plus size={14} strokeWidth={2} aria-hidden="true" />
+				New version
+			</a>
 		</div>
 	</header>
 

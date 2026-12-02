@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { KeyRound } from "@lucide/svelte";
 	import { onMount } from "svelte";
 	import { ApiError, api, type Meta } from "#lib/api";
 
@@ -102,7 +103,10 @@
 
 	<section class="rounded-[14px] border border-line bg-surface shadow-card">
 		<div class="flex items-center justify-between border-b border-line px-5 py-4">
-			<h2 class="text-sm font-medium">API keys</h2>
+			<h2 class="flex items-center gap-2 text-sm font-medium">
+				<KeyRound size={14} strokeWidth={1.75} class="text-muted" aria-hidden="true" />
+				API keys
+			</h2>
 			<span class="text-[12px] text-subtle">for scripts and agents</span>
 		</div>
 

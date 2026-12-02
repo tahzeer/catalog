@@ -395,7 +395,7 @@ for developing it.
 | Batch endpoints | implemented |
 | Storage adapters: local volume, S3 via MinIO SDK | implemented |
 | MCP server (fastmcp, seven tools) | implemented |
-| Web: landing page, sign in, first-run setup, gallery, editor with live preview, publish, render log, keys | implemented |
+| Web: sign in, first-run setup, gallery, editor with live preview, publish, render log, keys | implemented |
 | Local auth: owner account, sessions, password hashing | implemented |
 | Yank, key management over HTTP, template writes | planned |
 

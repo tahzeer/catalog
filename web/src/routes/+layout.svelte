@@ -33,7 +33,7 @@
 			void goto("/login");
 			return;
 		}
-		if (session.user && (path === "/login" || path === "/setup")) {
+		if (session.user && (path === "/" || path === "/login" || path === "/setup")) {
 			void goto("/templates");
 		}
 	});
