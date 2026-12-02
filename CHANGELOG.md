@@ -8,7 +8,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Separately from the project version, every published template version carries its
 own semver, enforced at publish time.
 
-## [Unreleased]
+## [0.1.1] - 2026-12-02
+
+A dashboard release. The registry and the render pipeline are unchanged, so
+templates and document hashes from 0.1.0 carry over.
 
 ### Changed
 
@@ -19,11 +22,17 @@ own semver, enforced at publish time.
   the system monospace stack. No font or icon CDN is loaded at runtime.
 - Renders and API keys become stacked rows below 640px rather than squeezed
   tables. The mobile shell gains the section navigation it was missing.
+- The README carries screenshots of the gallery, the editor and a template
+  version, under `docs/screens`.
 
 ### Fixed
 
+- The release notes told people to pull an image tag with a `v` prefix, but the
+  published tag has none. The pull command is now derived from the ref.
 - The template detail page linked `Edit` and `New version` to the same URL.
 - Renders rows changed height when a timestamp wrapped.
+- The Vite dev proxy was gone, so `npm run dev` could not reach `/v1`. It is
+  restored, matching `web/README.md`.
 
 ## [0.1.0] - 2026-12-02
 
@@ -64,5 +73,6 @@ First tagged release. Self-hosted only; nothing is hosted.
   retention reaper, in-process resource limits, and a CSRF token are designed and
   not built.
 
-[Unreleased]: https://github.com/tahzeer/catalog/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tahzeer/catalog/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/tahzeer/catalog/releases/tag/v0.1.1
 [0.1.0]: https://github.com/tahzeer/catalog/releases/tag/v0.1.0
