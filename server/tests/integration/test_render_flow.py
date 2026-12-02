@@ -46,7 +46,7 @@ async def env(tmp_path: Path):
         }
     )
     storage = LocalStorage(tmp_path)
-    await repository.publish(
+    record = await repository.publish(
         db,
         storage,
         account_id=ACCOUNT,
@@ -57,7 +57,7 @@ async def env(tmp_path: Path):
     )
     runner = Runner(db, storage, TypstEngine(version="test"), settings)
     try:
-        yield db, storage, settings, runner
+        yield db, storage, settings, runner, record.version
     finally:
         await db.close()
 
@@ -66,17 +66,17 @@ def sample() -> dict:
     return json.loads((TEMPLATE / "sample.json").read_text())
 
 
-def request(**overrides) -> service.RenderRequest:
-    payload = {"template": "local/invoice", "version": "1.0.0", "data": sample()}
+def request(version: str, **overrides) -> service.RenderRequest:
+    payload = {"template": "local/invoice", "version": version, "data": sample()}
     payload.update(overrides)
     return service.RenderRequest(**payload)
 
 
 async def test_publish_render_and_cache(env) -> None:
-    db, storage, settings, runner = env
+    db, storage, settings, runner, published = env
 
     prepared = await service.prepare(
-        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request()
+        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request(published)
     )
     assert prepared.status == "queued"
     assert prepared.cache_hit is False
@@ -90,16 +90,16 @@ async def test_publish_render_and_cache(env) -> None:
     assert bytes(row["artifact_sha256"]) != b""
 
     again = await service.prepare(
-        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request()
+        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request(published)
     )
     assert again.cache_hit is True
     assert again.status == "succeeded"
 
 
 async def test_payload_difference_breaks_the_cache(env) -> None:
-    db, storage, settings, runner = env
+    db, storage, settings, runner, published = env
     first = await service.prepare(
-        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request()
+        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request(published)
     )
     await runner.run_once()
 
@@ -111,7 +111,7 @@ async def test_payload_difference_breaks_the_cache(env) -> None:
         settings,
         account_id=ACCOUNT,
         api_key_id=None,
-        request=request(data=other),
+        request=request(published, data=other),
     )
 
     assert first.content_hash != second.content_hash
@@ -119,7 +119,7 @@ async def test_payload_difference_breaks_the_cache(env) -> None:
 
 
 async def test_invalid_data_is_rejected_before_a_job(env) -> None:
-    db, storage, settings, _ = env
+    db, storage, settings, _, published = env
     bad = sample()
     bad["lines"] = [{"description": "x", "quantity": 0, "unit_amount_minor": 1}]
 
@@ -130,7 +130,7 @@ async def test_invalid_data_is_rejected_before_a_job(env) -> None:
             settings,
             account_id=ACCOUNT,
             api_key_id=None,
-            request=request(data=bad),
+            request=request(published, data=bad),
         )
 
     assert caught.value.code == "schema-invalid"
@@ -140,7 +140,7 @@ async def test_invalid_data_is_rejected_before_a_job(env) -> None:
 
 
 async def test_batch_is_all_or_nothing(env) -> None:
-    db, storage, settings, _ = env
+    db, storage, settings, _, published = env
     good = sample()
     bad = sample()
     bad["lines"] = []
@@ -152,7 +152,7 @@ async def test_batch_is_all_or_nothing(env) -> None:
             settings,
             account_id=ACCOUNT,
             api_key_id=None,
-            request=request(),
+            request=request(published),
             items=[{"data": good}, {"data": bad}],
         )
 
@@ -161,7 +161,7 @@ async def test_batch_is_all_or_nothing(env) -> None:
 
 
 async def test_batch_completes_and_reports(env) -> None:
-    db, storage, settings, runner = env
+    db, storage, settings, runner, published = env
     items = []
     for index in range(3):
         payload = sample()
@@ -174,7 +174,7 @@ async def test_batch_completes_and_reports(env) -> None:
         settings,
         account_id=ACCOUNT,
         api_key_id=None,
-        request=request(),
+        request=request(published),
         items=items,
     )
     assert len(prepared) == 3
@@ -189,9 +189,9 @@ async def test_batch_completes_and_reports(env) -> None:
 
 
 async def test_recovery_fails_exhausted_jobs(env) -> None:
-    db, storage, settings, runner = env
+    db, storage, settings, runner, published = env
     prepared = await service.prepare(
-        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request()
+        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request(published)
     )
     await db.execute(
         """
@@ -214,9 +214,9 @@ async def test_recovery_fails_exhausted_jobs(env) -> None:
 
 
 async def test_recovery_requeues_what_has_attempts_left(env) -> None:
-    db, storage, settings, runner = env
+    db, storage, settings, runner, published = env
     prepared = await service.prepare(
-        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request()
+        db, storage, settings, account_id=ACCOUNT, api_key_id=None, request=request(published)
     )
     await db.execute(
         """
