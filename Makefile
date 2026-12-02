@@ -4,7 +4,7 @@ SHELL := /bin/bash
 PY := uv --directory server
 NPM := npm --prefix web
 
-.PHONY: help install dev test lint fmt type check determinism build up down logs clean web-install web-dev web-build
+.PHONY: help install dev test lint fmt type check build up down logs clean web-install web-dev web-build
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -34,18 +34,6 @@ type: ## Type check
 	$(PY) run pyright
 
 check: lint type test ## Everything CI runs
-
-determinism: ## Compile the fixture twice and compare bytes (CI does two runners)
-	$(PY) run pytest tests/unit/test_engine_typst.py -q -k byte_identical
-
-web-install: ## Install frontend dependencies
-	$(NPM) install
-
-web-build: ## Build the static frontend into web/build
-	$(NPM) run build
-
-web-dev: ## Run the frontend dev server
-	$(NPM) run dev
 
 build: ## Build the container image
 	docker build \

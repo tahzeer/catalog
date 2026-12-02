@@ -5,7 +5,7 @@
 ## Checks
 
 - [ ] `make check` passes locally
-- [ ] If the compile path changed, `make determinism` passes
+- [ ] If the compile path changed, `make check` passes (it includes the byte-identity test)
 - [ ] If an endpoint changed, `docs/TECHNICAL.md` is updated
 - [ ] `CHANGELOG.md` has an entry under Unreleased for anything user visible
 

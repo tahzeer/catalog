@@ -14,20 +14,17 @@ jobs:
   server:
     name: Server
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
           enable-cache: true
-      - run: uv sync --all-extras --frozen
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run pyright
-      - run: uv run pytest -q
+      - name: Sync
+        run: uv sync --all-extras --frozen
+        working-directory: server
+      - name: make check
+        run: make check
 
   integration:
     name: Integration
