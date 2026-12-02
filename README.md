@@ -1,5 +1,8 @@
 # Catalog
 
+[![CI](https://github.com/tahzeer/catalog/actions/workflows/ci.yml/badge.svg)](https://github.com/tahzeer/catalog/actions/workflows/ci.yml)
+[![Determinism](https://github.com/tahzeer/catalog/actions/workflows/determinism.yml/badge.svg)](https://github.com/tahzeer/catalog/actions/workflows/determinism.yml)
+
 Deterministic documents from a published contract.
 
 Catalog is a self-hosted registry of versioned document templates. Each version

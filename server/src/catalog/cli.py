@@ -247,11 +247,12 @@ def render(
     template_version: str | None = typer.Option(None, "--template-version", help="Exact version."),
     channel: str = typer.Option("stable", "--channel", help="Channel to resolve."),
     local: bool = typer.Option(False, "--local", help="Compile locally, no server."),
+    print_hash: bool = typer.Option(False, "--print-hash", help="Print only the artifact hash."),
     wait: float = typer.Option(300.0, "--wait", help="Seconds to wait for a remote render."),
 ) -> None:
     """Render a document."""
     if local:
-        _run(_render_local(reference, data, output, format, load_settings()))
+        _run(_render_local(reference, data, output, format, print_hash, load_settings()))
     else:
         _run(
             _render_remote(
@@ -261,7 +262,12 @@ def render(
 
 
 async def _render_local(
-    directory: str, data: Path, output: Path, fmt: str, settings: Settings
+    directory: str,
+    data: Path,
+    output: Path,
+    fmt: str,
+    print_hash: bool,
+    settings: Settings,
 ) -> None:
     import tempfile
 
@@ -307,8 +313,15 @@ async def _render_local(
 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(result.data)
-    typer.echo(f"{target} {result.page_count} pages {len(result.data)} bytes")
-    typer.echo(f"sha256:{__import__('hashlib').sha256(result.data).hexdigest()}")
+
+    import hashlib
+
+    digest = hashlib.sha256(result.data).hexdigest()
+    if print_hash:
+        typer.echo(f"sha256:{digest}")
+    else:
+        typer.echo(f"{target} {result.page_count} pages {len(result.data)} bytes")
+        typer.echo(f"sha256:{digest}")
 
 
 async def _render_remote(

@@ -33,6 +33,11 @@ dependencies = [
   "argon2-cffi>=23.1",
 ]
 
+[project.urls]
+Homepage = "https://github.com/tahzeer/catalog"
+Documentation = "https://github.com/tahzeer/catalog/blob/main/docs/TECHNICAL.md"
+Issues = "https://github.com/tahzeer/catalog/issues"
+
 [project.optional-dependencies]
 dev = [
   "pytest>=8.3",

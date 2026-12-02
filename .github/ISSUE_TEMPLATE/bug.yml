@@ -1,0 +1,50 @@
+name: Bug report
+description: Something did not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not paste API keys, customer data, or
+        anything from a real document.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `catalog --version`, or the image tag.
+      placeholder: "catalog 0.1.0 / typst-0.13.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Render or batch
+        - Template publish
+        - Schema validation
+        - Editor and dashboard
+        - MCP
+        - CLI
+        - Deployment with compose
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Commands, request body, or template that triggers it.
+      render: shell
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant lines from `docker compose logs catalog`.
+      render: shell

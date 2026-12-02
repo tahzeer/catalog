@@ -12,22 +12,38 @@ own semver, enforced at publish time.
 
 ### Added
 
-- Repository scaffold: package layout, tooling, container and compose files.
-- Architecture decision record format and index in `docs/adr/`.
-- `catalog` CLI: `--version`, `serve`, `config check`, `healthcheck`, `doctor`.
-  Remaining commands are registered and fail with a clear message.
-- FastAPI app factory with `GET /healthz`, `GET /readyz`, and `GET /v1/meta`.
-- Configuration layer that reports every problem at once instead of failing on
-  the first one.
-- RFC 9457 problem details with a fixed status per error type.
-- RFC 9562 UUIDv7 generator and prefixed ids.
-- JSON canonicalization and the cache key, with `format` in the hash and every
-  field length-prefixed.
-- Structured logging, JSON by default.
-- HMAC signing and verification for artifact URLs.
+- Engine adapter for Typst 0.13.1, run as a subprocess with a pinned binary and
+  a confined root.
+- Structured compiler diagnostics (file, line, column, severity, message) rather
+  than a text blob.
+- JSON canonicalization and content hashing, with `format` in the cache key and
+  every field length-framed.
+- Registry: publish pipeline with schema, sample and compile checks; immutable
+  versions; semver diff; channels; yank without delete.
+- Job model on Postgres: claim with `FOR UPDATE SKIP LOCKED`, `LISTEN/NOTIFY`
+  wake-up, heartbeats, and two-statement crash recovery.
+- Document endpoints for one and many, with a caller-chosen wait budget that
+  returns `202` instead of timing out.
+- Server-side preview that compiles with the same pinned binary and returns SVG.
+- Local accounts: owner setup on first run, argon2id passwords, hashed session
+  tokens, and API keys with scopes, revocable from the dashboard.
+- MCP server on fastmcp with seven tools over Streamable HTTP.
+- Storage adapters for a local volume and any S3-compatible endpoint through the
+  MinIO SDK, with HMAC-signed URLs or presigned redirects.
+- CLI: `serve`, `worker`, `migrate`, `publish`, `render`, `admin bootstrap`,
+  `admin reset-password`, `config check`, `healthcheck`, `doctor`.
+- Dashboard: sign in, first-run setup, gallery, template detail with a schema
+  tree, editor with live preview and publish, render log, API keys, and a served
+  MCP connection guide at `/mcp.txt`.
+- CI workflows for the server, integration tests against Postgres and the real
+  compiler, the dashboard, and the image; a two-runner determinism check; and a
+  tagged release that publishes a multi-arch image.
 
 ### Notes
 
-Nothing is implemented yet. The engine, registry, queue, and API are stubs.
+- Pre-release. Nothing is tagged yet, and no hosted version exists.
+- Known gaps are listed in `docs/TECHNICAL.md`: the engine version matrix, the
+  retention reaper, in-process resource limits, and a CSRF token are designed and
+  not built.
 
 [Unreleased]: https://github.com/tahzeer/catalog/commits/main

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from "svelte";
+	import { onMount, untrack } from "svelte";
 	import { goto } from "$app/navigation";
 	import {
 		ApiError,
@@ -15,7 +15,7 @@
 		version = null
 	}: { namespace?: string; slug?: string; version?: string | null } = $props();
 
-	const isNew = slug === "";
+	const isNew = $derived(slug === "");
 
 	const STARTER: Record<string, string> = {
 		"catalog.json": JSON.stringify(
@@ -70,8 +70,8 @@
 	let files = $state<Record<string, string>>({ ...STARTER });
 	let tabs = $derived(Object.keys(files));
 	let active = $state("main.typ");
-	let name = $state(slug || "document");
-	let ns = $state(namespace);
+	let name = $state(untrack(() => slug || "document"));
+	let ns = $state(untrack(() => namespace));
 	let changelog = $state("");
 	let svg = $state("");
 	let problems = $state<{ pointer: string; message: string }[]>([]);
