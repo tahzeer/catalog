@@ -8,7 +8,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Separately from the project version, every published template version carries its
 own semver, enforced at publish time.
 
-## Unreleased
+## [0.1.0] - 2026-12-02
+
+First tagged release. Self-hosted only; nothing is hosted.
 
 ### Added
 
@@ -41,9 +43,9 @@ own semver, enforced at publish time.
 
 ### Notes
 
-- Pre-release. Nothing is tagged yet, and no hosted version exists.
 - Known gaps are listed in `docs/TECHNICAL.md`: the engine version matrix, the
   retention reaper, in-process resource limits, and a CSRF token are designed and
   not built.
 
-[Unreleased]: https://github.com/tahzeer/catalog/commits/main
+[Unreleased]: https://github.com/tahzeer/catalog/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/tahzeer/catalog/releases/tag/v0.1.0
