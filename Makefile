@@ -35,8 +35,8 @@ type: ## Type check
 
 check: lint type test ## Everything CI runs
 
-determinism: ## Two-runner byte-identity check (Phase 1)
-	$(PY) run pytest tests/determinism -q -m determinism
+determinism: ## Compile the fixture twice and compare bytes (CI does two runners)
+	$(PY) run pytest tests/unit/test_engine_typst.py -q -k byte_identical
 
 web-install: ## Install frontend dependencies
 	$(NPM) install
