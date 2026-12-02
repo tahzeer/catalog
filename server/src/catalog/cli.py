@@ -393,6 +393,44 @@ async def _bootstrap(settings: Settings, name: str, print_key: bool) -> None:
         typer.echo(token)
 
 
+@admin_app.command("reset-password")
+def reset_password(
+    email: str = typer.Option(..., "--email"),
+    password: str | None = typer.Option(None, "--password", help="Prompt when omitted."),
+) -> None:
+    """Set a new password for an account."""
+    _run(_reset_password(load_settings(), email, password))
+
+
+async def _reset_password(settings: Settings, email: str, password: str | None) -> None:
+    from catalog.core import auth
+
+    resolved = (
+        password
+        if password is not None
+        else str(typer.prompt("New password", hide_input=True, confirmation_prompt=True))
+    )
+
+    db = await _database(settings)
+    if db is None:
+        return
+    hashed = auth.hash_password(resolved)
+    result = await db.execute(
+        "update users set password_hash = $2 where lower(email) = lower($1)", email, hashed
+    )
+    if result.endswith(" 0"):
+        await db.close()
+        _fail(f"no account for {email}")
+    await db.execute(
+        "delete from sessions where user_id = (select id from users where lower(email) = lower($1))",
+        email,
+    )
+    await db.close()
+    typer.secho(
+        f"password updated for {email}; existing sessions signed out", fg=typer.colors.GREEN
+    )
+
+
 @config_app.command("check")
 def config_check() -> None:
     """Validate configuration and report every problem at once."""
