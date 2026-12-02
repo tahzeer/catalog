@@ -62,7 +62,6 @@ COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
 COPY --from=web /web/build /app/web
 COPY templates /app/templates
-COPY packages /app/packages
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \

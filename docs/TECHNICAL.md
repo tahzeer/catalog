@@ -58,7 +58,7 @@ broker, and no object store in the default deployment.
 | Postgres 16 | metadata, job queue, cache index |
 | Typst | the compiler, invoked as a subprocess |
 | Local volume or S3 | template blobs and rendered artifacts |
-| Vendored Typst packages | `packages/`, passed with `--package-path` |
+| Typst packages | optional, mounted at `CATALOG_PACKAGE_DIR` |
 | SvelteKit (static) | gallery and schema viewer, served by FastAPI |
 
 There is no Redis and no message broker. Storage defaults to a local volume and
