@@ -44,6 +44,16 @@ produced it.
 
 ![The template detail page: rendered sample, channels, and the schema for the selected version](docs/screens/detail.png)
 
+Every render is a row in the job log, with its format, status, page count, cache
+result and creation time.
+
+![The render log: six jobs with format, status, pages, cache result and creation time](docs/screens/renders.png)
+
+Settings reports the build, the engine, storage and queue, and issues the API
+keys that scripts and agents use.
+
+![Settings: instance facts, the MCP connection guide and two API keys](docs/screens/settings.png)
+
 ## Develop it
 
 Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Node 22, Docker, and
