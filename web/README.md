@@ -1,56 +1,33 @@
-# sv
+# Dashboard
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+SvelteKit 3, Tailwind v4, static adapter. The build is served by the FastAPI app
+from `/app/web`, so the image has no Node runtime.
 
-## Creating a project
-
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
+```bash
+npm install
+npm run dev      # http://localhost:5173, proxies /v1 and /mcp to :8080
+npm run build    # writes build/, copied into the image
+npm run check    # svelte-check
 ```
 
-To recreate this project with the same configuration:
+## Routes
 
-```sh
-# recreate this project
-npx sv@1.7.1 create --template minimal --types ts --install npm web
-```
+| Path | Screen |
+|---|---|
+| `/` | Sign in, or the owner setup on a fresh instance |
+| `/templates` | Gallery |
+| `/templates/:ns/:slug/:version` | Contract, versions, edit |
+| `/templates/:ns/:slug/edit` | Editor: sources, schema, sample, live preview, publish |
+| `/new` | New template from a starter package |
+| `/renders` | Render log |
+| `/settings` | Instance facts, agent guide, API keys |
 
-## Adding features
+## Notes
 
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+- The layout guards every route except sign-in and setup. The API is protected on
+  the server; the SPA is only a convenience.
+- The editor previews through `POST /v1/preview`, which compiles with the pinned
+  Typst binary, so what you see matches what publishing produces.
+- `static/mcp.txt` is the connection guide, served at `/mcp.txt` without auth.
+- Icons come from Lucide and the mark is a hotlinked Pixelarticons file. Nothing
+  binary is vendored.
