@@ -4,17 +4,27 @@
   "currency": "INR",
   "seller": {
     "name": "Northwind Traders",
-    "tax_id": "27AABCU9603R1ZM",
-    "address": "14 MG Road, Bengaluru 560001"
+    "tax_id": "TAX-0000001",
+    "address": "1 Example Street, Example City 000001"
   },
   "buyer": {
     "name": "Contoso Pvt Ltd",
-    "tax_id": "29AACCP1234F1Z5",
-    "address": "8 Residency Road, Bengaluru 560025"
+    "tax_id": "TAX-0000002",
+    "address": "2 Sample Road, Example City 000002"
   },
   "lines": [
-    { "description": "Document rendering, monthly", "quantity": 1, "unit_amount_minor": 4500000 },
-    { "description": "Template authoring", "quantity": 3, "unit_amount_minor": 1200000 }
+    {
+      "description": "Document rendering, monthly",
+      "quantity": 1,
+      "unit_amount_minor": 4500000
+    },
+    {
+      "description": "Template authoring",
+      "quantity": 3,
+      "unit_amount_minor": 1200000
+    }
   ],
-  "total": { "amount_minor": 8100000 }
+  "total": {
+    "amount_minor": 8100000
+  }
 }
