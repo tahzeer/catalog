@@ -213,6 +213,12 @@ provide presigned URLs, so the app signs them.
 ## API surface
 
 ```
+POST /v1/auth/setup               create the owner account, once
+POST /v1/auth/login               email and password, sets a session cookie
+POST /v1/auth/logout
+GET  /v1/auth/state               setup required, and who is signed in
+GET  /v1/auth/me
+GET  /v1/keys                     list, create, revoke
 POST /v1/renders                  one document
 POST /v1/renders/batch            many, one template and many payloads
 GET  /v1/renders                  list
@@ -345,6 +351,16 @@ nothing from the package; `api` may import from everything.
 `server/` is managed by uv, `web/` by npm. Neither toolchain reaches into the
 other.
 
+## Authentication
+
+Two kinds of caller, one principal.
+
+- **People** sign in with email and password. Passwords are argon2id, sessions are a random token stored as a SHA256 hash with a 30 day expiry, and the cookie is HttpOnly and SameSite=Lax, Secure when the base URL is https.
+- **Machines** use an API key. Keys are created in the dashboard, shown once, stored as a hash, and revoked without a restart.
+- The first run creates the owner and then closes signup. There is no email verification and no password reset by mail; a forgotten password is reset from the CLI.
+
+There is no OAuth and no hosted identity provider. A self-hosted install must work with no network, so the identity lives in the same Postgres as everything else.
+
 ## The web app
 
 SvelteKit with the static adapter, Tailwind v4, served by FastAPI from the image.
@@ -379,7 +395,8 @@ for developing it.
 | Batch endpoints | implemented |
 | Storage adapters: local volume, S3 via MinIO SDK | implemented |
 | MCP server (fastmcp, seven tools) | implemented |
-| Web: gallery, template detail, editor with live preview, publish, render log, settings | implemented |
+| Web: landing page, sign in, first-run setup, gallery, editor with live preview, publish, render log, keys | implemented |
+| Local auth: owner account, sessions, password hashing | implemented |
 | Yank, key management over HTTP, template writes | planned |
 
 Anything marked planned fails with a clear message rather than pretending to

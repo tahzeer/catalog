@@ -13,7 +13,7 @@ from fastmcp import FastMCP
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from catalog import __version__
-from catalog.core.auth import resolve
+from catalog.core.auth import resolve_key
 from catalog.core.errors import CatalogError
 from catalog.core.runtime import current_db, current_settings, current_storage
 from catalog.domain.registry import repository
@@ -69,7 +69,7 @@ class BearerAuth:
             settings = current_settings()
             pepper = settings.key_pepper or settings.signing_secret or "dev-pepper"
             try:
-                principal = await resolve(current_db(), token, pepper)
+                principal = await resolve_key(current_db(), token, pepper)
             except Exception:
                 principal = None
 

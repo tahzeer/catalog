@@ -8,7 +8,14 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from catalog.adapters.storage.base import Storage
-from catalog.core.auth import ALL_SCOPES, OSS_ACCOUNT, Principal, resolve
+from catalog.core.auth import (
+    ALL_SCOPES,
+    OSS_ACCOUNT,
+    SESSION_COOKIE,
+    Principal,
+    resolve_key,
+    resolve_session,
+)
 from catalog.core.errors import CatalogError
 from catalog.core.settings import Settings
 from catalog.db import Database
@@ -46,11 +53,22 @@ async def get_principal(
     if settings.auth == "disabled":
         return Principal(account_id=OSS_ACCOUNT, key_id=None, scopes=ALL_SCOPES)
 
+    session = request.cookies.get(SESSION_COOKIE)
+    if session:
+        row = await resolve_session(db, session)
+        if row is not None:
+            return Principal(
+                account_id=OSS_ACCOUNT,
+                key_id=None,
+                scopes=ALL_SCOPES,
+                user_id=str(row["user_id"]),
+            )
+
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not token:
-        raise CatalogError("unauthorized", "missing bearer token")
+        raise CatalogError("unauthorized", "sign in or send a key")
 
-    principal = await resolve(db, token, pepper(settings))
+    principal = await resolve_key(db, token, pepper(settings))
     if principal is None:
         raise CatalogError("unauthorized", "invalid or revoked key")
     return principal

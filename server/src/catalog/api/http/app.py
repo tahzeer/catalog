@@ -20,7 +20,9 @@ from catalog.adapters.storage import build_storage
 from catalog.adapters.storage.base import Storage
 from catalog.api.http.routes import (
     artifacts,
+    auth,
     health,
+    keys,
     meta,
     preview,
     renders,
@@ -98,7 +100,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_handlers(app)
     _install_request_logging(app)
 
-    for module in (health, meta, templates, validate, preview, renders, artifacts):
+    for module in (
+        health,
+        meta,
+        auth,
+        keys,
+        templates,
+        validate,
+        preview,
+        renders,
+        artifacts,
+    ):
         app.include_router(module.router)
 
     mcp_app, mcp_lifespan = build_http()
