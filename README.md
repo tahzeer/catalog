@@ -100,7 +100,7 @@ Everything is a job. "Sync" is just waiting for the row.
 catalog/
   server/          # engine, registry, api, queue, cli. uv owns this
   web/             # static gallery + schema viewer. npm owns this
-  templates/       # first-party templates: invoice, exp-resume, receipt, statement
+  templates/       # first-party templates: invoice, resume, receipt, statement
   packages/        # vendored Typst packages, pinned by version
   docs/adr/        # architecture decision records
   docker-compose.yml
