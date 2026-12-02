@@ -1,405 +1,381 @@
-# Technical overview
+# Technical reference
 
-Catalog takes JSON and returns a document. A template version publishes a JSON
-Schema for the data it accepts, and the renderer refuses to run until the data
-matches. Same template, data, format, engine and fonts produce the same bytes.
+How Catalog is built, with the numbers that matter. This is the document to
+read before changing the engine, the job model, or the API.
 
-This file describes how the system is put together. It is not a tutorial. The
-long-form specification lives with the maintainer, not in this repository;
-architecture decisions live in [`adr/`](adr/).
+## At a glance
 
-Current state: **phase 0**. The primitives are implemented, the engine and the
-registry are not. See [Status](#status) at the end.
+| Measure | Value |
+|---|---|
+| Server code | 5,002 lines of Python across 47 files |
+| Dashboard code | 1,474 lines of Svelte and TypeScript |
+| Tests | 966 lines, 85 test functions, 7 of them integration |
+| HTTP routes | 30 |
+| Tables | 16, in 2 migrations |
+| Container image | 481 MB, multi-stage, no Node runtime |
+
+| Dependency | Version |
+|---|---|
+| Python | 3.12 |
+| FastAPI | 0.165 |
+| Pydantic | 2.14 |
+| asyncpg | 0.32 |
+| jsonschema | 4.26 |
+| structlog | 26.1 |
+| argon2-cffi | 25.1 |
+| fastmcp | 4.2.6 |
+| pypdf | 7.2 |
+| Postgres | 16 |
+| Typst | 0.13.1, pinned |
+| SvelteKit | 3.4 |
+| Svelte | 5.59 |
+| Vite | 8.4 |
+| Tailwind | 4.3 |
 
 ## Process model
 
-One image, three entrypoints.
+One image, three entrypoints. The engine and the server ship together because the
+determinism claim depends on the compiler binary, and two release trains would
+drift.
 
 ```
-catalog serve     API, compile runner, static web
-catalog worker    compile runner only
-catalog render    local render, no server
+catalog serve     API, compile runner, static dashboard
+catalog worker    runner only, used where templates are untrusted
+catalog render    one compile, no server, no database
 ```
 
-```mermaid
-flowchart LR
-  subgraph clients[Clients]
-    web[Browser]
-    cli[CLI]
-    agent[MCP client]
-  end
+`serve` and `worker` run the same loop from `domain/queue/runner.py`. The API is
+stateless apart from Postgres; the process holds a connection pool (asyncpg,
+1 to 10 connections), a storage adapter, and one runner task.
 
-  api["catalog serve<br/>API + runner + static web"]
-  worker["catalog worker<br/>runner only"]
-  db[("Postgres<br/>metadata, jobs, cache")]
-  vol[("Volume<br/>blobs, artifacts")]
+Concurrency inside a process is bounded by a semaphore of `CATALOG_WORKERS`
+(default 2). Compilation is `asyncio.create_subprocess_exec`, so the event loop
+stays free while Typst works. Nothing in the request path blocks on CPU.
 
-  web --> api
-  cli --> api
-  agent --> api
-  api --> db
-  api --> vol
-  worker --> db
-  worker --> vol
-```
-
-`serve` and `worker` are the same code. `worker` exists so a deployment that
-accepts templates it did not write can run compiles in a container with no
-inbound traffic and no network route.
-
-Everything is one Python package. There is no separate engine service, no
-broker, and no object store in the default deployment.
-
-## Dependencies
-
-| Component | Role |
-|---|---|
-| FastAPI | HTTP API, OpenAPI, dependency injection |
-| Postgres 16 | metadata, job queue, cache index |
-| Typst | the compiler, invoked as a subprocess |
-| Local volume or S3 | template blobs and rendered artifacts |
-| Typst packages | optional, mounted at `CATALOG_PACKAGE_DIR` |
-| SvelteKit (static) | gallery and schema viewer, served by FastAPI |
-
-There is no Redis and no message broker. Storage defaults to a local volume and
-can switch to any S3-compatible endpoint; both implement the same interface.
+Layered imports: `core` imports nothing from the package, `adapters` and
+`domain` sit above it, `api` may import everything. `api/http` and `api/mcp` are
+the two transports over the same domain services.
 
 ## Render pipeline
 
-```mermaid
-flowchart TD
-  A["POST /v1/renders"] --> B{"Resolve version or channel"}
-  B --> C{"Validate against schema"}
-  C -->|invalid| E["422 with JSON Pointers"]
-  C -->|valid| D["Canonicalize data"]
-  D --> F["Hash: version, data, format, engine, options"]
-  F --> G{"Cache hit"}
-  G -->|yes| H["Return artifact"]
-  G -->|no| I["Insert job row"]
-  I --> J["Runner claims with SKIP LOCKED"]
-  J --> K["Compile in a Typst subprocess"]
-  K --> L["Store artifact"]
-  L --> M["Record usage"]
-  M --> H
+```
+authenticate -> resolve version -> validate schema -> canonicalize
+  -> content hash -> cache lookup -> insert job -> notify runner
+  -> compile in subprocess -> store artifact -> record usage -> respond
 ```
 
-1. **Resolve.** Template and either an exact version or a channel
-   (`latest`, `stable`, `beta`). Resolution happens once and is recorded.
-2. **Validate.** JSON Schema 2020-12. All errors returned with JSON Pointers.
-   Cheap, always first, never charges.
-3. **Canonicalize.** Sorted keys, no whitespace, integral floats collapsed to
-   integers, NaN rejected.
-4. **Hash.** `sha256(version_content_hash, data_hash, format, engine_id,
-   options_hash)`, every field length framed.
-5. **Cache.** Lookup in Postgres, not a filesystem walk and not a HEAD request.
-6. **Compile.** Typst as a subprocess with a pinned binary, a pinned font set,
-   `--root` set to the unpacked version, and no network.
-7. **Store.** Content addressed by SHA256. Identical output shares storage.
+1. **Resolve.** Exact version, or a channel (`latest`, `stable`, `beta`)
+   resolved once and recorded on the row. Channels are computed in Python, not
+   SQL, because semver ordering is not lexicographic.
+2. **Validate.** JSON Schema 2020-12 via `jsonschema`. Every failure is reported
+   with a JSON Pointer, a keyword, and a message. No compile is started, and no
+   job row is created, until validation passes.
+3. **Canonicalize.** Object keys sorted, no insignificant whitespace, integral
+   floats collapsed to integers, non-finite numbers rejected. Two payloads that
+   differ only in key order hash identically.
+4. **Hash.** The cache key is
 
-## The job model
+   ```
+   sha256( framed("catalog/v1"), framed(version_content_hash),
+           framed(sha256(canonical_data)), framed(format),
+           framed(engine_id), framed(sha256(canonical_options)) )
+   ```
 
-Every render is a row. "Sync" is not a mechanism, it is waiting for the row.
+   Each field is length-prefixed with a 4-byte big-endian length, so adjacent
+   fields cannot collide (`"ab"+"c"` versus `"a"+"bc"`). `format` is part of the
+   key: a PNG request must not hit a cached PDF.
+5. **Cache lookup.** `render_cache.content_hash` is the primary key, joined to
+   `artifacts`. One indexed read, not a filesystem walk and not an S3 HEAD.
+6. **Enqueue.** A `renders` row, then `pg_notify('catalog_jobs', '')` in the same
+   transaction.
+7. **Compile.** A subprocess with `--root` set to a per-render temp directory,
+   `--ignore-system-fonts`, and a fixed environment.
+8. **Store.** Content-addressed by the SHA256 of the bytes, `artifacts.sha256`
+   unique with `ON CONFLICT DO UPDATE` so two concurrent identical renders share
+   one row.
+9. **Record.** One `usage_events` row per document, cache hits included.
 
-A caller sets a budget:
+## Job model
+
+Every render is a row. A batch is a row plus N child rows. There is no second
+execution path: "sync" means the request waits on the row.
+
+Claim, one job per iteration:
+
+```sql
+with next as (
+  select id from renders
+   where status = 'queued' and attempts < 3
+   order by created_at
+   for update skip locked
+   limit 1
+)
+update renders r
+   set status = 'running',
+       started_at = coalesce(r.started_at, now()),
+       heartbeat_at = now(),
+       attempts = r.attempts + 1
+  from next
+ where r.id = next.id
+returning r.*;
+```
+
+Backed by a partial index `(status, created_at) where status in ('queued','running')`.
+
+Wake-up is `LISTEN catalog_jobs` on a dedicated pooled connection, with a 1 second
+fallback poll. A worker heartbeats every `min(15s, compile_timeout / 2)`.
+
+Recovery runs on a timer and on boot, and is deliberately two statements:
+
+```sql
+-- attempts left: put it back
+update renders set status = 'queued', heartbeat_at = null
+ where status = 'running'
+   and heartbeat_at < now() - interval '2 minutes'
+   and attempts < 3;
+
+-- attempts spent: fail it, do not strand it
+update renders set status = 'failed', finished_at = now(),
+       error = jsonb_build_object('type', '.../max-attempts-exceeded', ...)
+ where status = 'running'
+   and heartbeat_at < now() - interval '2 minutes'
+   and attempts >= 3;
+```
+
+The second statement is the one that is easy to omit and expensive to omit: a
+job that spends its last attempt stays `running` forever otherwise.
+
+### Wait budget
+
+The caller decides how long to hold the connection.
 
 ```
-Prefer: wait=30
+Prefer: wait=30          default, clamped to CATALOG_MAX_WAIT (120)
 Prefer: wait=0
 Prefer: respond-async
 ```
 
-The server waits up to the budget. Finished means `200` with the artifact.
-Still running means `202` with `Location` and `Retry-After`. A slow document is
-never a `504`.
+| Outcome | Status |
+|---|---|
+| terminal inside the budget | `200` with the artifact |
+| still running at the deadline | `202` with `Location` and `Retry-After` |
+| schema invalid | `422`, no job |
+| over a limit | `413` |
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant C as Client
-  participant A as API
-  participant Q as Postgres
-  participant W as Runner
-
-  C->>A: POST /v1/renders (Prefer: wait=30)
-  A->>Q: validate, canonicalize, hash, cache lookup
-
-  alt cache hit
-    Q-->>A: existing artifact
-    A-->>C: 200 with artifact
-  else cache miss
-    A->>Q: insert job, then NOTIFY catalog_jobs
-    Q-->>W: wake
-    W->>Q: claim with SKIP LOCKED
-    W->>W: compile
-
-    alt finished inside the budget
-      W->>Q: mark succeeded
-      A-->>C: 200 with artifact
-    else budget expired
-      A-->>C: 202 + Location + Retry-After
-      C->>A: GET /v1/renders/{id}
-      A-->>C: 200 once the runner finishes
-    end
-  end
-```
-
-Queue mechanics:
-
-```sql
-select id from renders
- where status = 'queued'
- order by created_at
- for update skip locked
- limit 1;
-```
-
-`LISTEN catalog_jobs` wakes the runner instead of polling. A one second fallback
-poll covers missed notifications.
-
-Crash recovery runs on a timer and on boot, in two statements: requeue stale
-rows that still have attempts left, and mark the rest `failed`. Without the
-second statement a job that exhausts its retries sits in `running` forever.
-
-```mermaid
-stateDiagram-v2
-  [*] --> queued
-  queued --> running: runner claims
-  queued --> canceled: client cancels
-  running --> succeeded: artifact stored
-  running --> failed: compile error or timeout
-  running --> queued: heartbeat expired, attempts left
-  running --> failed: heartbeat expired, attempts exhausted
-  succeeded --> [*]
-  failed --> [*]
-  canceled --> [*]
-```
+A slow document is never a `504`. The wait polls the row with exponential backoff
+from 10 ms to 200 ms, so a fast render is not delayed by a fixed sleep.
 
 ## Determinism
 
-Byte identity is a tested claim, not a slogan. The scope is engine version plus
-font set, per format, per architecture. It is not promised across engine
-versions.
+The claim is byte identity for the same template version, data, format, engine
+version and font set. It is not claimed across engine versions.
 
-Rules that make it hold:
+Rules enforced today:
 
-- The Typst binary is pinned by version and checksum.
-- Fonts are bundled and pinned by SHA256, and system fonts are removed from the
-  image so there is no fallback path.
-- `SOURCE_DATE_EPOCH` is a fixed constant. It is never the publish timestamp,
-  which differs per publish and would make identical content differ.
-- Locale and timezone are fixed.
-- Templates may not read the clock or unseeded randomness. Publish rejects it.
-- The network is removed at the container level, not by convention.
-
-Verification runs in CI on two runners, for PDF, SVG and PNG, plus a separate
-cross-architecture job. A single machine comparing two renders proves nothing.
-
-## Storage
-
-Content addressed by SHA256 on a local volume.
-
-```
-/var/lib/catalog/
-  artifacts/<sha256>        rendered output
-  blobs/<content-hash>/     unpacked template source
-  source/<sha256>.zip       the archive exactly as uploaded
-```
-
-The upload is stored verbatim so `GET .../source` is byte identical to what was
-published. Re-zipping the unpacked tree would not be.
-
-Downloads use HMAC signed URLs with a 10 minute TTL. There is no object store to
-provide presigned URLs, so the app signs them.
-
-## API surface
-
-```
-POST /v1/auth/setup               create the owner account, once
-POST /v1/auth/login               email and password, sets a session cookie
-POST /v1/auth/logout
-GET  /v1/auth/state               setup required, and who is signed in
-GET  /v1/auth/me
-GET  /v1/keys                     list, create, revoke
-POST /v1/renders                  one document
-POST /v1/renders/batch            many, one template and many payloads
-GET  /v1/renders                  list
-GET  /v1/renders/{id}             status
-GET  /v1/renders/batch/{id}       batch status
-GET  /v1/renders/{id}/artifact    302 to signed bytes
-GET  /v1/renders/batch/{id}/archive
-GET  /v1/artifacts/{sha256}       signed download
-POST /v1/validate                 schema check, no compile
-GET  /v1/templates                list and search
-GET  /v1/templates/{ns}/{slug}    template, channels and versions
-GET  /v1/templates/{ns}/{slug}/versions
-GET  /v1/templates/{ns}/{slug}/versions/{version}
-GET  /v1/templates/{ns}/{slug}/versions/{version}/schema
-GET  /v1/templates/{ns}/{slug}/files                  editable text files
-GET  /v1/templates/{ns}/{slug}/versions/{version}/source
-POST /v1/templates/{ns}/{slug}/versions               publish a package as json
-POST /v1/templates/{ns}/{slug}/versions/{version}/yank
-PATCH /v1/templates/{ns}/{slug}
-DELETE /v1/templates/{ns}/{slug}
-POST /v1/preview                  compile a candidate package, return svg
-PATCH /v1/templates/{ns}/{slug}
-DELETE /v1/templates/{ns}/{slug}
-POST /v1/templates/{ns}/{slug}/versions/{version}/yank
-GET  /v1/meta                     version, engines, digest
-GET  /healthz                     liveness, no dependencies
-GET  /readyz                      readiness, checks Postgres
-POST /mcp                         MCP over Streamable HTTP
-```
-
-Two rules that keep the surface honest:
-
-- **Path scopes ownership.** Versions are owned by a template, so publishing is
-  path scoped. Renders are owned by the account, so they are flat and take the
-  template in the body.
-- **A slow render is a `202`.** Never an error.
-
-## Security model
-
-A template is code in a limited language, so the question is what a hostile or
-model-generated template can do.
-
-| Threat | Control |
+| Rule | Implementation |
 |---|---|
-| Reading host files | `--root`, non-root user, read-only root |
-| Network exfiltration | hardened mode runs the worker on an internal network with no route off the host |
-| Fork and CPU bombs | PID limit, CPU quota, wall clock |
-| Huge output | page cap, byte cap, fail closed |
-| Zip bombs on publish | streaming limits on size, entry count, ratio |
-| Path traversal in a package | absolute, `..` and backslash names rejected |
-| Symlink escape | symlinks and special files rejected |
-| Artifact enumeration | signed URLs, unguessable digest, short TTL |
-| XSS in the dashboard | template text is never rendered as HTML |
-| XSS via published assets | assets are served inside a zip, never inline |
+| Compiler pinned | Typst 0.13.1 in the image, recorded per version as `engine_id` |
+| Fonts pinned | bundled font sets, `--ignore-system-fonts`, system fonts deleted from the image |
+| Clock fixed | `SOURCE_DATE_EPOCH=0`, `TZ=UTC` in the compile environment |
+| Locale fixed | `LC_ALL=C.UTF-8`, `LANG=C.UTF-8` |
+| Filesystem confined | `--root` plus a containment check on the entry path |
+| Inputs ordered | canonical JSON before hashing and before writing `data.json` |
+| No network at compile | compile never dials out; the hardened worker has no route off the host |
 
-Two isolation profiles:
+Verification today is a unit test that compiles the same input twice and compares
+bytes, plus the integration suite. The two-runner CI job that compares hashes
+across machines is specified and not yet wired; treat the cross-machine claim as
+unverified until it exists.
 
-- **Trusted.** Compile runs in the API process with flags and rlimits. Correct
-  when every template author is you.
-- **Hardened.** Compile runs in `catalog worker` on an internal network with no
-  egress. Use it for templates you did not write.
+## Storage and artifacts
 
-Neither is a kernel sandbox, and the security policy says so rather than implying
-otherwise.
+Two backends behind one interface (`Storage`): a local volume, and any
+S3-compatible endpoint through the MinIO SDK. Methods are `put`, `get`, `exists`,
+`delete`, `size`, `list(prefix)`, and `presigned_url(key, expires)`.
 
-Publishing accepts a user-supplied zip, so extraction is streamed with limits
-applied as bytes arrive. Limits applied after extraction have already lost.
+Layout in either backend:
 
-## Configuration
+```
+artifacts/<sha256>        rendered bytes
+blobs/<content-hash>/…    unpacked template source
+source/<sha256>.zip       the upload exactly as published
+data/<data-hash>          canonical render payload
+```
 
-Everything is environment driven and validated in one pass at startup, so a
-misconfigured install reports every problem at once instead of one per restart.
+Local writes go through a temp file and `os.replace`, so a reader never sees a
+half-written artifact. Keys are resolved and checked for containment.
 
-See [`.env.example`](../.env.example) for the full list. The values that change
-behaviour most:
+Downloads are signed, never guessed. The local backend verifies
+`HMAC-SHA256(secret, "<sha256>:<exp>")` with a constant-time compare and a 10
+minute TTL, then streams the bytes. S3 answers `302` to a presigned URL with a
+300 second lifetime, so the API never carries the file.
 
-| Variable | Default | Effect |
+## Data model
+
+16 tables, 2 migrations, UUIDv7 primary keys generated in Python (RFC 9562, 48-bit
+millisecond timestamp, 12-bit monotonic counter, 62 random bits), because Postgres
+16 has no `uuidv7()` and `gen_random_uuid()` produces v4.
+
+| Group | Tables |
+|---|---|
+| Tenancy | `accounts` |
+| Credentials | `api_keys`, `users`, `sessions` |
+| Registry | `fonts`, `font_sets`, `font_set_members`, `templates`, `template_versions`, `template_channels` |
+| Rendering | `artifacts`, `batches`, `renders`, `render_cache` |
+| Metering and audit | `usage_events`, `audit_events` |
+
+Indexes that earn their place: partial `(status, created_at)` for the claim,
+partial `(heartbeat_at)` for recovery, `gin(tags)` and `gin(title gin_trgm_ops)`
+for search, and `render_cache`'s primary key on the content hash.
+
+Migrations run under `pg_advisory_xact_lock`, so several starting replicas
+serialise and exactly one applies each file. Applied versions are recorded in
+`schema_migrations`.
+
+## API
+
+Base path `/v1`, JSON in and out, `application/problem+json` on failure
+(RFC 9457). Timestamps are RFC 3339 in UTC. Errors carry a type URI, a title, a
+status, and, for validation, an `errors[]` array of pointer, keyword, message.
+
+Pagination is cursor based. Idempotency is a unique constraint on
+`(account_id, idempotency_key)`; a concurrent retry returns the existing row
+instead of creating a second one.
+
+Route families:
+
+| Family | Routes | Notes |
 |---|---|---|
-| `CATALOG_LISTEN` | `127.0.0.1` | bind address inside the container |
-| `CATALOG_PORT` | `8080` | published host port |
-| `CATALOG_WORKERS` | `2` | concurrent compiles |
-| `CATALOG_DEFAULT_WAIT` | `30` | seconds before a render returns `202` |
-| `CATALOG_MAX_PAGES` | `50` | per document |
-| `CATALOG_RETENTION_DAYS` | `7` | artifact lifetime |
-| `CATALOG_STORAGE` | `local` | `local` or `s3` |
-| `CATALOG_PACKAGE_DIR` | `/app/packages` | vendored Typst packages |
-| `CATALOG_S3_ENDPOINT` | unset | required when storage is s3 |
-| `CATALOG_AUTH` | `required` | refuses to be `disabled` on a public bind |
+| Auth | 5 | setup, login, logout, state, me |
+| Keys | 3 | list, create, revoke |
+| Templates | 10 | list, detail, version, schema, files, publish, yank, patch, delete |
+| Documents | 7 | create, batch, get, list, artifact, archive, batch get |
+| Validation | 1 | no compile |
+| Preview | 1 | candidate package to SVG |
+| Meta and health | 3 | version, liveness, readiness |
 
-## Telemetry
+MCP is one mounted endpoint outside these counts, at `POST /mcp`.
 
-OpenTelemetry, inert until `CATALOG_OTEL_ENDPOINT` is set. Nothing leaves the
-box by default.
+Public reads need no credential: templates, versions, schemas and editable files. Writes
+need a scope: `render`, `templates:write`, `keys:write`, `templates:read`.
 
-One trace per render, with `queue_wait` as its own span. That span is the
-difference between knowing a render is slow and knowing why.
-
-Metrics never carry template, version, account, or render id as a label. Those
-are unbounded and would explode the time series count.
-
-Logs are JSON with ids, counts and timings. No payloads, no document text.
-
-## Repository layout
-
-```
-catalog/
-  server/        the python package
-  web/           static gallery and schema viewer
-  templates/     first-party templates
-  docs/          this file, the security policy, ADRs
-  Dockerfile
-  docker-compose.yml
-  docker-compose.dev.yml
-```
-
-Inside `server/src/catalog/` the layers are explicit, outermost last:
-
-```
-core/            settings, errors, ids, canonical, hashing, logging, auth
-db.py            the database handle, with migrations/ beside it
-adapters/        external systems: engine/ (Typst), storage/ (files)
-domain/          rules: registry/, renders/, queue/
-api/http/        transport: app, dependencies, routes
-api/mcp/         transport: the fastmcp server
-cli.py           the other entrypoint
-```
-
-A module may import from a layer above it and never from one below. `core` imports
-nothing from the package; `api` may import from everything.
-
-`server/` is managed by uv, `web/` by npm. Neither toolchain reaches into the
-other.
+Health is split on purpose. `/healthz` touches nothing, so a brief database blip
+does not restart a healthy container. `/readyz` probes Postgres with a 2 second
+TCP timeout and reports why it is not ready.
 
 ## Authentication
 
-Two kinds of caller, one principal.
+Two principal types, one interface. Route code calls `principal.require(scope)`
+and does not know which kind it got.
 
-- **People** sign in with email and password. Passwords are argon2id, sessions are a random token stored as a SHA256 hash with a 30 day expiry, and the cookie is HttpOnly and SameSite=Lax, Secure when the base URL is https.
-- **Machines** use an API key. Keys are created in the dashboard, shown once, stored as a hash, and revoked without a restart.
-- The first run creates the owner and then closes signup. There is no email verification and no password reset by mail; a forgotten password is reset from the CLI.
+**Sessions.** Email and password, hashed with argon2id via argon2-cffi. The
+session token is 32 random bytes, base64url encoded; only its SHA256 is stored.
+Expiry is 30 days. The cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, and
+`Secure` when the configured base URL is HTTPS. Logout deletes the row.
 
-There is no OAuth and no hosted identity provider. A self-hosted install must work with no network, so the identity lives in the same Postgres as everything else.
+**API keys.** `cat_` plus 32 random bytes, shown once. Stored as
+`SHA256(pepper || key)`, looked up by hash, listed by a 12 character prefix.
+Scopes: `templates:read`, `templates:write`, `render`, `keys:write`. Revocation
+sets `revoked_at`; the check runs on every request.
 
-## The web app
+The first run creates the owner and closes signup (`count(users) > 0` returns
+409). Password reset is a CLI operation and drops that user's sessions.
 
-SvelteKit with the static adapter, Tailwind v4, served by FastAPI from the image.
+## MCP
 
-The editor writes the package in the browser and asks the server to compile it.
-A browser-side Typst build would be faster, but it would be a second compiler
-version, and a preview that disagrees with the published artifact is worse than
-a slow one. `POST /v1/preview` runs the same pinned binary as a real render and
-returns page one as SVG.
+`fastmcp 4.2.6`, Streamable HTTP at `POST /mcp`, stateless, JSON responses.
+Sessions, SSE, protocol negotiation and `inputSchema` validation are the library's
+job; the tools are thin wrappers over the same services the REST routes call.
 
-## Development
+Seven tools: `list_templates`, `get_template_schema`, `validate_document_data`,
+`render_document`, `render_documents`, `get_render`, `get_batch`.
 
-```bash
-make install      # uv sync --all-extras
-make dev          # postgres in docker
-make check        # ruff, pyright, pytest
-```
+A bearer middleware runs before the protocol and rejects missing or revoked keys
+with `401` and a JSON-RPC error body. Because the inner route is `/`, the API
+rewrites a bare `/mcp` request to `/mcp/` before routing, so clients do not have
+to follow a `307` on a POST.
 
-The API runs on the host with `cd server && uv run catalog serve --reload`. The
-web dev server proxies `/v1` to it. Containers are for running the product, not
-for developing it.
+## Observability
 
-## Status
+OpenTelemetry, inert unless `CATALOG_OTEL_ENDPOINT` is set. One trace per
+document, with these spans: `auth`, `resolve`, `validate`, `canonicalize_hash`,
+`cache_lookup`, `queue_wait`, `compile`, `store`.
 
-| Area | State |
+`queue_wait` is the reason the trace exists: it separates "the renderer is slow"
+from "the box is saturated".
+
+Metrics are Prometheus, and only carry low-cardinality labels: duration by format
+and cache hit, counts by status, queue depth by status, compile seconds, compile
+peak RSS, cache lookups by result, publish checks by name, HTTP by route template.
+
+Nothing is labelled with template, version, account or render id. Those are
+unbounded and would multiply time series per published template.
+
+Logs are structured JSON with request id, render id, status, duration and counts.
+No payloads, no document text.
+
+## Limits
+
+| Limit | Default | Variable |
+|---|---|---|
+| Pages per document | 50 | `CATALOG_MAX_PAGES` |
+| Artifact bytes | 25 MiB | `CATALOG_MAX_ARTIFACT_BYTES` |
+| Batch items | 100 | `CATALOG_MAX_BATCH_ITEMS` |
+| Batch payload | 25 MiB | `CATALOG_MAX_BATCH_BYTES` |
+| Sync wait | 30 s | `CATALOG_DEFAULT_WAIT` |
+| Maximum wait | 120 s | `CATALOG_MAX_WAIT` |
+| Compile wall clock | 30 s | `CATALOG_COMPILE_TIMEOUT` |
+| Concurrent compiles | 2 | `CATALOG_WORKERS` |
+| Artifact retention | 7 days | `CATALOG_RETENTION_DAYS` |
+
+Configuration is validated in one pass at startup and every problem is reported
+together, not one per restart.
+
+## Performance envelope
+
+These are observations from a single development machine, not a benchmark suite.
+
+| Observation | Value |
 |---|---|
-| Configuration, errors, ids, canonical JSON, hashing, logging | implemented |
-| CLI: `serve`, `migrate`, `publish`, `render`, `admin bootstrap`, `config check` | implemented |
-| HTTP: health, readiness, meta, templates, validate, renders, artifacts | implemented |
-| Engine adapter, diagnostics, determinism harness | implemented except the two-runner CI job |
-| Schema, migrations, render journal, cache | implemented |
-| Batch endpoints | implemented |
-| Storage adapters: local volume, S3 via MinIO SDK | implemented |
-| MCP server (fastmcp, seven tools) | implemented |
-| Web: sign in, first-run setup, gallery, editor with live preview, publish, render log, keys | implemented |
-| Local auth: owner account, sessions, password hashing | implemented |
-| Yank, key management over HTTP, template writes | planned |
+| One-page invoice, cold compile | 20 to 64 ms |
+| One-page invoice, cached | returns without compiling |
+| PDF size, one-page invoice | 15,348 bytes |
+| Publish check, compile step | about 60 ms |
+| Page one as SVG, preview response | about 267 KB |
 
-Anything marked planned fails with a clear message rather than pretending to
-work.
+Targets, still unverified under load: cold p95 under 1.5 s, cached p95 under
+250 ms, registry read p95 under 80 ms. A k6 run and published numbers are part of
+the deployment phase.
+
+## Testing
+
+85 unit and API tests run without a database. They cover canonicalization (key
+order, integral floats, NaN rejection), the hash composition including the
+`format` field and length framing, UUIDv7 monotonicity, semver ordering
+(`2.10.0 > 2.9.0` and prerelease rules), channel resolution, settings validation,
+storage key containment, S3 error translation, and the HTTP contract with a test
+client.
+
+7 integration tests run against real Postgres and the real compiler, gated on
+`TEST_DATABASE_URL`: publish, render, cache hit, cache invalidation on a changed
+payload, all-or-nothing batch validation, batch completion, and both branches of
+recovery (requeue with attempts left, fail when spent).
+
+## Known gaps
+
+Stated plainly, because each one is a claim this document does not make.
+
+- The two-runner determinism job is specified but not wired; cross-machine byte
+  identity is unverified in CI.
+- One engine. The "bundle the previous engine" rule for upgrades is designed and
+  not implemented, so a version pinned to a dropped engine would recompile rather
+  than refuse.
+- The in-process runner sets a wall-clock timeout and page and byte caps, but no
+  `RLIMIT_AS` or CPU quota. Those limits come from the container in hardened mode.
+- The retention reaper is specified and not implemented, so artifacts are never
+  collected automatically.
+- Session cookies rely on `SameSite=Lax`; there is no separate CSRF token.
+- Batch archives are built into a temp file per request, not stored.
+- Preview renders page one only.
+- The MCP tools bill the single instance account; attribution is not per
+  principal.
