@@ -53,6 +53,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # metadata-action strips the leading v from the tag, so the image tag is
+      # not github.ref_name and the pull command must be built from the same rule.
+      - id: version
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
@@ -60,5 +66,8 @@ jobs:
             Container image:
 
             ```
-            docker pull ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+            docker pull ghcr.io/${{ github.repository }}:${{ steps.version.outputs.value }}
             ```
+
+            Platforms: `linux/amd64`, `linux/arm64`. Also published under the
+            minor tag and `latest`.
