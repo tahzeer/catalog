@@ -14,7 +14,7 @@ that does not match, and the same inputs produce the same bytes.
 - `POST /v1/validate` checks data without compiling anything.
 - `POST /v1/renders` turns valid data into PDF, SVG or PNG.
 - `POST /mcp` exposes the same operations to agents as seven tools.
-- The dashboard covers the gallery, a template editor with live preview, publishing, the render log and API keys.
+- The dashboard is a gallery of compiled pages, a template editor with live preview, publishing, a render log and API keys.
 
 ## Run it
 

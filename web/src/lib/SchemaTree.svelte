@@ -36,39 +36,28 @@
 	);
 </script>
 
-<div class="border-l border-line py-2.5 pl-3.5">
-	<div class="flex flex-wrap items-center gap-2">
-		<span class="font-mono text-[12.5px] font-medium">{name}</span>
-		<span class="rounded-[5px] bg-accent-soft px-1.5 py-px text-[11.5px] text-accent-strong"
-			>{type}</span
-		>
+<div class="py-1.5">
+	<div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+		<span class="font-mono text-ui-xs font-medium text-ink">{name}</span>
+		<span class="font-mono text-ui-xs text-subtle">{type}</span>
+		{#each constraints as constraint}
+			<span class="font-mono text-ui-xs text-subtle">· {constraint}</span>
+		{/each}
 		{#if required}
-			<span class="rounded-[5px] bg-warning-soft px-1.5 py-px text-[11px] text-warning"
-				>required</span
-			>
+			<span class="text-ui-xs text-muted">required</span>
 		{/if}
 	</div>
 
 	{#if description}
-		<div class="mt-1 text-[12.5px] text-muted">{description}</div>
-	{/if}
-
-	{#if constraints.length}
-		<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-			{#each constraints as constraint}
-				<span class="rounded-[5px] bg-[#f4f4f6] px-1.5 py-px font-mono text-[11px] text-muted"
-					>{constraint}</span
-				>
-			{/each}
-		</div>
+		<div class="mt-1 text-ui-sm text-muted">{description}</div>
 	{/if}
 
 	{#if example}
-		<div class="mt-1 font-mono text-[11.5px] text-subtle">e.g. {example}</div>
+		<div class="mt-0.5 font-mono text-ui-xs text-subtle">e.g. {example}</div>
 	{/if}
 
 	{#if properties}
-		<div class="mt-1.5 ml-1">
+		<div class="mt-1.5 border-l border-line pl-4">
 			{#each Object.entries(properties) as [key, value] (key)}
 				<SchemaTree name={key} schema={value} required={requiredKeys.has(key)} />
 			{/each}
@@ -76,7 +65,7 @@
 	{/if}
 
 	{#if items}
-		<div class="mt-1.5 ml-1">
+		<div class="mt-1.5 border-l border-line pl-4">
 			<SchemaTree name={`${name}[]`} schema={items} />
 		</div>
 	{/if}

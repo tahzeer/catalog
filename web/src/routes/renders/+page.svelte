@@ -24,90 +24,166 @@
 
 	onMount(load);
 
-	const tone: Record<string, string> = {
-		succeeded: "bg-success-soft text-success",
-		failed: "bg-danger-soft text-danger",
-		running: "bg-accent-soft text-accent-strong",
-		queued: "bg-warning-soft text-warning",
-		canceled: "bg-[#f4f4f6] text-muted"
+	const dot: Record<string, string> = {
+		succeeded: "bg-success",
+		failed: "bg-danger",
+		running: "bg-accent",
+		queued: "bg-warning",
+		canceled: "bg-subtle"
+	};
+	const label: Record<string, string> = {
+		succeeded: "text-muted",
+		failed: "text-danger",
+		running: "text-accent-ink",
+		queued: "text-warning",
+		canceled: "text-subtle"
 	};
 	const cached = $derived(renders.filter((item) => item.cache_hit).length);
 </script>
 
-<header class="mb-6 flex items-end justify-between gap-6 max-[700px]:flex-col max-[700px]:items-start">
+<svelte:head>
+	<title>Renders · Catalog</title>
+</svelte:head>
+
+<header class="mb-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
 	<div>
-		<h1 class="text-[32px] leading-[1.1] font-[560] tracking-[-0.032em]">Renders</h1>
-		<p class="mt-2 max-w-[58ch] text-sm text-muted">
-			What this instance has compiled, newest first. A cache hit means the bytes already existed
-			for that template, data and format.
+		<h1 class="text-display font-medium text-ink">Renders</h1>
+		<p class="mt-2 max-w-[52ch] text-ui-sm text-muted">
+			Every job this instance has compiled, newest first. A cache hit means the bytes already
+			existed for that template, data and format
 		</p>
 	</div>
-	<div class="flex items-center gap-3">
-		<span class="text-[13px] text-muted">{cached} of {renders.length} cached</span>
+
+	<div class="flex items-center gap-3 pt-0.5">
+		<span class="font-mono text-ui-xs tabular-nums text-muted"
+			>{cached} of {renders.length} cached</span
+		>
 		<button
-			class="h-9 rounded-[9px] border border-line-strong bg-surface px-3.5 text-[13px] font-medium hover:bg-sunken"
+			class="h-8 rounded-control border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink transition-colors duration-150 hover:bg-sunken"
 			onclick={load}>Refresh</button
 		>
 	</div>
 </header>
 
-<section class="overflow-hidden rounded-[14px] border border-line bg-surface shadow-card">
-	{#if needsKey}
-		<div class="px-6 py-16 text-center">
-			<h3 class="mb-1.5 text-[15px] font-medium">This view needs a key</h3>
-			<p class="m-0 text-muted">The render log is scoped to an account.</p>
-			<a
-				href="/settings"
-				class="mt-4 inline-flex h-9 items-center rounded-[9px] bg-ink px-3.5 text-[13px] font-medium text-white"
-				>Add a key</a
-			>
-		</div>
-	{:else if loading}
-		<div class="px-6 py-16 text-center text-muted">Loading renders...</div>
-	{:else if error}
-		<div class="px-6 py-16 text-center">
-			<h3 class="mb-1.5 text-[15px] font-medium">Could not load</h3>
-			<p class="m-0 text-muted">{error}</p>
-		</div>
-	{:else if renders.length === 0}
-		<div class="px-6 py-16 text-center">
-			<h3 class="mb-1.5 text-[15px] font-medium">Nothing rendered yet</h3>
-			<p class="m-0 text-muted">Send a document and it appears here.</p>
-		</div>
-	{:else}
-		<table class="w-full border-collapse text-[13.5px]">
-			<thead>
-				<tr class="border-b border-line">
-					<th class="px-5 py-3 text-left text-xs font-medium text-subtle">Id</th>
-					<th class="w-[80px] px-5 py-3 text-left text-xs font-medium text-subtle">Format</th>
-					<th class="w-[110px] px-5 py-3 text-left text-xs font-medium text-subtle">Status</th>
-					<th class="w-[70px] px-5 py-3 text-left text-xs font-medium text-subtle">Pages</th>
-					<th class="w-[80px] px-5 py-3 text-left text-xs font-medium text-subtle">Cache</th>
-					<th class="w-[170px] px-5 py-3 text-left text-xs font-medium text-subtle">Created</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each renders as render (render.id)}
-					<tr class="border-b border-line last:border-0 hover:bg-[#fbfbfc]">
-						<td class="px-5 py-3.5 font-mono text-[12px] tracking-[-0.02em] text-subtle">
-							{render.id.slice(0, 16)}
-						</td>
-						<td class="px-5 py-3.5">{render.format}</td>
-						<td class="px-5 py-3.5">
+{#if needsKey}
+	<div class="rounded-card border border-line bg-surface px-6 py-14 text-center shadow-card">
+		<h2 class="text-ui-lg font-medium text-ink">This view needs a key</h2>
+		<p class="mt-1 text-ui-sm text-muted">The render log is scoped to an account.</p>
+		<a
+			href="/settings"
+			class="mt-5 inline-flex h-8 items-center rounded-control bg-ink px-3 text-ui-sm font-medium text-white hover:bg-body"
+			>Add a key</a
+		>
+	</div>
+{:else if loading}
+	<div class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+		{#each Array(6) as _, index (index)}
+			<div class="h-11 border-b border-line last:border-0"></div>
+		{/each}
+	</div>
+{:else if error}
+	<div class="rounded-card border border-line bg-surface px-6 py-12 shadow-card">
+		<h2 class="text-ui-lg font-medium text-ink">Could not load</h2>
+		<p class="mt-1 max-w-[52ch] text-ui-sm text-muted">{error}</p>
+		<button
+			class="mt-4 h-8 rounded-control border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink hover:bg-sunken"
+			onclick={load}>Try again</button
+		>
+	</div>
+{:else if renders.length === 0}
+	<div class="rounded-card border border-line bg-surface px-6 py-14 text-center shadow-card">
+		<h2 class="text-ui-lg font-medium text-ink">Nothing rendered yet</h2>
+		<p class="mx-auto mt-1 max-w-[38ch] text-ui-sm text-muted">
+			Send a document and the job appears here with its format, page count and cache result.
+		</p>
+	</div>
+{:else}
+	<div class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+		<div class="sm:hidden">
+			{#each renders as render (render.id)}
+				<div class="flex items-start justify-between gap-3 border-b border-line px-4 py-3 last:border-0">
+					<div class="min-w-0">
+						<div class="flex items-center gap-2 text-ui-sm">
 							<span
-								class="inline-flex h-[22px] items-center rounded-[6px] px-2 text-[11.5px] font-medium {tone[
-									render.status
-								] ?? tone.canceled}">{render.status}</span
-							>
-						</td>
-						<td class="px-5 py-3.5 tabular-nums text-subtle">{render.page_count ?? "—"}</td>
-						<td class="px-5 py-3.5 text-muted">{render.cache_hit ? "hit" : "miss"}</td>
-						<td class="px-5 py-3.5 text-muted">
-							{render.created_at.slice(0, 19).replace("T", " ")}
-						</td>
+								class="size-1.5 shrink-0 rounded-full {dot[render.status] ?? dot.canceled}"
+							></span>
+							<span class={label[render.status] ?? label.canceled}>{render.status}</span>
+							<span class="text-subtle">·</span>
+							<span class="font-mono text-ui-xs text-muted">{render.format}</span>
+							{#if render.page_count}
+								<span class="text-subtle">·</span>
+								<span class="font-mono text-ui-xs text-muted"
+									>{render.page_count} page{render.page_count === 1 ? "" : "s"}</span
+								>
+							{/if}
+						</div>
+						<div class="mt-1 truncate font-mono text-ui-xs text-subtle">{render.id}</div>
+					</div>
+					<div class="shrink-0 text-right">
+						<div class="font-mono text-ui-xs tabular-nums text-muted">
+							{render.created_at.slice(2, 16).replace("T", " ")}
+						</div>
+						<div class="mt-1 text-ui-xs {render.cache_hit ? 'text-ink' : 'text-subtle'}">
+							{render.cache_hit ? "hit" : "miss"}
+						</div>
+					</div>
+				</div>
+			{/each}
+		</div>
+
+		<div class="hidden sm:block">
+			<table class="w-full table-fixed border-collapse text-ui-sm">
+				<colgroup>
+					<col class="w-[28%]" />
+					<col class="w-[9%]" />
+					<col class="w-[16%]" />
+					<col class="w-[8%]" />
+					<col class="w-[9%]" />
+					<col class="w-[30%]" />
+				</colgroup>
+				<thead>
+					<tr class="border-b border-line">
+						<th class="px-5 py-2 text-left font-medium text-subtle">Job</th>
+						<th class="px-5 py-2 text-left font-medium text-subtle">Format</th>
+						<th class="px-5 py-2 text-left font-medium text-subtle">Status</th>
+						<th class="px-5 py-2 text-right font-medium text-subtle">Pages</th>
+						<th class="px-5 py-2 text-left font-medium text-subtle">Cache</th>
+						<th class="px-5 py-2 text-left font-medium text-subtle">Created</th>
 					</tr>
-				{/each}
-			</tbody>
-		</table>
-	{/if}
-</section>
+				</thead>
+				<tbody>
+					{#each renders as render (render.id)}
+						<tr
+							class="border-b border-line transition-colors duration-150 last:border-0 hover:bg-sunken/25"
+						>
+							<td class="h-11 px-5">
+								<span
+									class="block truncate font-mono text-ui-xs text-subtle"
+									title={render.id}>{render.id}</span
+								>
+							</td>
+							<td class="h-11 px-5 font-mono text-ui-xs text-muted">{render.format}</td>
+							<td class="h-11 px-5">
+								<span class="flex items-center gap-2 whitespace-nowrap">
+									<span
+										class="size-1.5 shrink-0 rounded-full {dot[render.status] ?? dot.canceled}"
+									></span>
+									<span class={label[render.status] ?? label.canceled}>{render.status}</span>
+								</span>
+							</td>
+							<td class="h-11 px-5 text-right font-mono text-ui-xs tabular-nums text-muted">
+								{render.page_count ?? ""}
+							</td>
+							<td class="h-11 px-5 {render.cache_hit ? 'text-ink' : 'text-subtle'}">
+								{render.cache_hit ? "hit" : "miss"}
+							</td>
+							<td class="h-11 px-5 font-mono text-ui-xs tabular-nums whitespace-nowrap text-muted">
+								{render.created_at.slice(0, 19).replace("T", " ")}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</div>
+{/if}

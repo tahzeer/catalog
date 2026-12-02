@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
 	import { session } from "#lib/session.svelte";
+	import Mark from "#lib/Mark.svelte";
 
 	let email = $state("");
 	let password = $state("");
@@ -19,49 +20,46 @@
 	});
 </script>
 
-<div class="grid min-h-screen place-items-center px-5">
-	<div class="w-full max-w-[380px]">
-		<div class="mb-8 flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em]">
-<img
-					src="https://cdn.jsdelivr.net/npm/pixelarticons@2.4.2/svg/file-text.svg"
-					alt=""
-					width="20"
-					height="20"
-					class="size-5"
-					style="image-rendering: pixelated"
-				/>
+<svelte:head>
+	<title>Sign in · Catalog</title>
+</svelte:head>
+
+<div class="grid min-h-screen place-items-center px-5 py-16">
+	<div class="w-full max-w-[360px]">
+		<div class="mb-10 flex items-center gap-2.5 text-ui-lg font-medium text-ink">
+			<Mark />
 			Catalog
 		</div>
 
-		<h1 class="text-[26px] leading-[1.15] font-[560] tracking-[-0.03em]">Sign in</h1>
-		<p class="mt-2 text-[13.5px] text-muted">
+		<h1 class="text-[24px] leading-[1.2] font-medium tracking-[-0.015em] text-ink">Sign in</h1>
+		<p class="mt-2 text-ui-sm text-muted">
 			Use the account you created when this instance was first started.
 		</p>
 
-		<form class="mt-6 flex flex-col gap-3" onsubmit={submit}>
-			<label class="flex flex-col gap-1.5 text-[12.5px] text-muted">
+		<form class="mt-7 flex flex-col gap-3.5" onsubmit={submit}>
+			<label class="flex flex-col gap-1.5 text-ui-sm text-muted">
 				Email
 				<input
 					type="email"
 					required
 					autocomplete="username"
-					class="h-10 rounded-[9px] border border-line-strong bg-surface px-3 text-[13.5px] text-body outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
+					class="h-9 rounded-control border border-line-strong bg-surface px-2.5 text-ui text-ink outline-none transition-colors duration-150 focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
 					bind:value={email}
 				/>
 			</label>
-			<label class="flex flex-col gap-1.5 text-[12.5px] text-muted">
+			<label class="flex flex-col gap-1.5 text-ui-sm text-muted">
 				Password
 				<input
 					type="password"
 					required
 					autocomplete="current-password"
-					class="h-10 rounded-[9px] border border-line-strong bg-surface px-3 text-[13.5px] text-body outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
+					class="h-9 rounded-control border border-line-strong bg-surface px-2.5 text-ui text-ink outline-none transition-colors duration-150 focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
 					bind:value={password}
 				/>
 			</label>
 
 			{#if session.error}
-				<p class="m-0 rounded-[8px] bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
+				<p class="m-0 rounded-[6px] border border-danger/20 bg-danger-soft px-2.5 py-2 text-ui-sm text-danger">
 					{session.error}
 				</p>
 			{/if}
@@ -69,21 +67,19 @@
 			<button
 				type="submit"
 				disabled={submitting}
-				class="mt-1 h-10 rounded-[9px] bg-ink text-[13.5px] font-medium text-white hover:bg-[#26262c] disabled:opacity-50"
+				class="mt-1 h-9 rounded-control bg-ink text-ui font-medium text-white transition-colors duration-150 hover:bg-body disabled:opacity-50"
 			>
-				{submitting ? "Signing in..." : "Sign in"}
+				{submitting ? "Signing in" : "Sign in"}
 			</button>
 		</form>
 
 		{#if session.setupRequired}
-			<p class="mt-6 text-[12.5px] text-muted">
+			<p class="mt-8 text-ui-sm text-muted">
 				This instance has no account yet.
-				<a class="text-accent-strong hover:underline" href="/setup">Create one</a>
+				<a class="text-accent-ink hover:underline" href="/setup">Create one</a>
 			</p>
 		{:else}
-			<p class="mt-6 text-[11.5px] text-subtle">
-				Self-hosted. Apache-2.0. No telemetry.
-			</p>
+			<p class="mt-8 font-mono text-ui-xs text-subtle">self-hosted · Apache-2.0 · no telemetry</p>
 		{/if}
 	</div>
 </div>

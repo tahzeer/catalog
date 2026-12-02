@@ -8,7 +8,7 @@ read before changing the engine, the job model, or the API.
 | Measure | Value |
 |---|---|
 | Server code | 5,002 lines of Python across 47 files |
-| Dashboard code | 1,474 lines of Svelte and TypeScript |
+| Dashboard code | 1,908 lines of Svelte and TypeScript |
 | Tests | 966 lines, 85 test functions, 7 of them integration |
 | HTTP routes | 30 |
 | Tables | 16, in 2 migrations |
@@ -294,6 +294,29 @@ A bearer middleware runs before the protocol and rejects missing or revoked keys
 with `401` and a JSON-RPC error body. Because the inner route is `/`, the API
 rewrites a bare `/mcp` request to `/mcp/` before routing, so clients do not have
 to follow a `307` on a POST.
+
+## Dashboard
+
+SvelteKit 3.4 with `adapter-static`, `ssr = false`, `prerender = false`. The
+server ships `web/build` and answers any non-asset path with `index.html`, so the
+dashboard is a client application behind the same origin and cookie as the API.
+
+Type is Allo, a variable font with three axes (`opsz` 9 to 32, `wght` 100 to 900,
+`ROND` 0 to 100). It is subset to Latin, punctuation and currency, and shipped as
+`static/fonts/Allo-Variable.woff2` (506 KB, OFL 1.1). Monospace is the system
+stack. No font or icon CDN is loaded at runtime; the favicon is the one linked
+asset.
+
+The gallery shows each template's own sample. A card calls
+`GET /v1/templates/:ns/:slug/versions/:v/files`, reads `sample.json`, then calls
+`POST /v1/preview`. Loads start when the card enters the viewport (200px margin),
+pass through a queue of three, and are cached per `namespace/slug@version` for
+the session. A failed compile is cached as an empty sheet.
+
+Page shapes come from the compiled SVG. The `viewBox` ratio drives a
+`container-type: size` box sized by `min(100cqw, 100cqh * ratio)`, so a thermal
+receipt, a letter and a landscape certificate each keep their own proportions
+inside a fixed mat.
 
 ## Observability
 

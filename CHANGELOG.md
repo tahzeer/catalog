@@ -8,6 +8,23 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Separately from the project version, every published template version carries its
 own semver, enforced at publish time.
 
+## [Unreleased]
+
+### Changed
+
+- Dashboard rebuilt around the rendered page. The gallery shows each template's
+  compiled sample as a sheet, the detail page pins a sheet beside the contract,
+  and versions are picked from the version table instead of a select.
+- Dashboard type is Allo, shipped as one subset variable font under the OFL, with
+  the system monospace stack. No font or icon CDN is loaded at runtime.
+- Renders and API keys become stacked rows below 640px rather than squeezed
+  tables. The mobile shell gains the section navigation it was missing.
+
+### Fixed
+
+- The template detail page linked `Edit` and `New version` to the same URL.
+- Renders rows changed height when a timestamp wrapped.
+
 ## [0.1.0] - 2026-12-02
 
 First tagged release. Self-hosted only; nothing is hosted.

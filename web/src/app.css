@@ -1,53 +1,89 @@
 @import "tailwindcss";
 
+@font-face {
+	font-family: "Allo Variable";
+	src: url("/fonts/Allo-Variable.woff2") format("woff2");
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+
 @theme {
-  --color-canvas: #f6f6f7;
-  --color-surface: #ffffff;
-  --color-sunken: #fafafb;
-  --color-line: #e6e6e9;
-  --color-line-strong: #d7d7dd;
-  --color-ink: #141417;
-  --color-body: #1a1a1f;
-  --color-muted: #6b6b77;
-  --color-subtle: #9b9ba7;
-  --color-accent: #0a7aff;
-  --color-accent-strong: #0068e0;
-  --color-accent-soft: #e9f2ff;
-  --color-success: #12805c;
-  --color-success-soft: #e6f5ef;
-  --color-danger: #c7362b;
-  --color-danger-soft: #fdeceb;
-  --color-warning: #96590a;
-  --color-warning-soft: #fdf1e0;
+	--color-canvas: #f4f3f0;
+	--color-surface: #fdfcfa;
+	--color-raised: #ffffff;
+	--color-sunken: #ece9e4;
+	--color-line: #e2ded7;
+	--color-line-strong: #cfcabf;
+	--color-ink: #1b1a17;
+	--color-body: #2b2925;
+	--color-muted: #6c6961;
+	--color-subtle: #918c81;
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+	--color-accent: #0a7aff;
+	--color-accent-ink: #0b5cc4;
+	--color-accent-soft: #e7eefb;
 
-  --radius-card: 14px;
-  --shadow-card: 0 1px 2px rgba(20, 20, 23, 0.04);
-  --shadow-lift: 0 1px 2px rgba(20, 20, 23, 0.05), 0 10px 24px -18px rgba(20, 20, 23, 0.3);
+	--color-success: #146c4c;
+	--color-success-soft: #e4f1ea;
+	--color-danger: #b03024;
+	--color-danger-soft: #fbe9e6;
+	--color-warning: #8a5209;
+	--color-warning-soft: #fbf0dd;
+
+	--font-sans: "Allo Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+	--font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+	--text-ui-xs: 11.5px;
+	--text-ui-xs--line-height: 1.45;
+	--text-ui-sm: 12.5px;
+	--text-ui-sm--line-height: 1.5;
+	--text-ui: 13.5px;
+	--text-ui--line-height: 1.55;
+	--text-ui-lg: 15px;
+	--text-ui-lg--line-height: 1.4;
+	--text-display: 27px;
+	--text-display--line-height: 1.15;
+	--text-display--letter-spacing: -0.018em;
+
+	--radius-control: 8px;
+	--radius-card: 12px;
+	--radius-sheet: 3px;
+
+	--shadow-card: 0 1px 1px rgba(27, 26, 23, 0.04);
+	--shadow-sheet:
+		0 1px 1px rgba(27, 26, 23, 0.08), 0 10px 22px -16px rgba(27, 26, 23, 0.4);
+
+	--ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @layer base {
-  html,
-  body {
-    background-color: var(--color-canvas);
-    color: var(--color-body);
-    font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 1.55;
-    -webkit-font-smoothing: antialiased;
-  }
+	html,
+	body {
+		background-color: var(--color-canvas);
+		color: var(--color-body);
+		font-family: var(--font-sans);
+		font-size: 13.5px;
+		line-height: 1.55;
+		font-variation-settings: "ROND" 30;
+		font-optical-sizing: auto;
+		-webkit-font-smoothing: antialiased;
+	}
 
-  :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
+	::selection {
+		background: #d7e4fb;
+		color: var(--color-ink);
+	}
 
-  @media (prefers-reduced-motion: reduce) {
-    * {
-      transition-duration: 0.01ms !important;
-      animation-duration: 0.01ms !important;
-    }
-  }
+	:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		* {
+			transition-duration: 0.01ms !important;
+			animation-duration: 0.01ms !important;
+		}
+	}
 }

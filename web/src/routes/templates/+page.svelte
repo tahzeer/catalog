@@ -2,6 +2,7 @@
 	import { Plus, Search } from "@lucide/svelte";
 	import { onMount } from "svelte";
 	import { api, type TemplateSummary } from "#lib/api";
+	import TemplateCard from "#lib/TemplateCard.svelte";
 
 	let templates = $state<TemplateSummary[]>([]);
 	let query = $state("");
@@ -20,7 +21,9 @@
 		})
 	);
 
-	onMount(async () => {
+	async function load() {
+		loading = true;
+		error = "";
 		try {
 			const body = await api<{ data: TemplateSummary[] }>("/v1/templates");
 			templates = body.data;
@@ -29,18 +32,24 @@
 		} finally {
 			loading = false;
 		}
-	});
+	}
+
+	onMount(load);
 </script>
 
-<header class="mb-6 flex items-end justify-between gap-6 max-[700px]:flex-col max-[700px]:items-start">
+<svelte:head>
+	<title>Templates · Catalog</title>
+</svelte:head>
+
+<header class="mb-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
 	<div>
-		<h1 class="text-[32px] leading-[1.1] font-[560] tracking-[-0.032em]">Templates</h1>
-		<p class="mt-2 max-w-[58ch] text-sm text-muted">
-			Every document this instance can render, with the JSON contract it expects at the version
-			you pin.
+		<h1 class="text-display font-medium text-ink">Templates</h1>
+		<p class="mt-2 max-w-[46ch] text-ui-sm text-muted">
+			Versioned Typst packages, with the JSON contract each version expects
 		</p>
 	</div>
-	<div class="flex items-center gap-2.5">
+
+	<div class="flex flex-wrap items-center gap-2 pt-0.5">
 		<div class="relative">
 			<Search
 				size={14}
@@ -49,88 +58,68 @@
 				aria-hidden="true"
 			/>
 			<input
-				class="h-9 w-[220px] rounded-[9px] border border-line-strong bg-surface pr-3 pl-8 text-[13px] outline-none placeholder:text-subtle focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
+				class="h-8 w-[210px] rounded-control border border-line-strong bg-surface pr-3 pl-8 text-ui-sm text-ink outline-none transition-colors duration-150 placeholder:text-subtle focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
 				placeholder="Search templates"
 				bind:value={query}
 			/>
 		</div>
 		<a
 			href="/new"
-			class="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-ink px-3.5 text-[13px] font-medium text-white hover:bg-[#26262c]"
+			class="inline-flex h-8 items-center gap-1.5 rounded-control bg-ink px-3 text-ui-sm font-medium text-white transition-colors duration-150 hover:bg-body"
 		>
-			<Plus size={14} strokeWidth={2} aria-hidden="true" />
+			<Plus size={14} strokeWidth={1.75} aria-hidden="true" />
 			New template
 		</a>
 	</div>
 </header>
 
-<section class="overflow-hidden rounded-[14px] border border-line bg-surface shadow-card">
-	{#if loading}
-		<div class="px-6 py-16 text-center text-muted">Loading templates...</div>
-	{:else if error}
-		<div class="px-6 py-16 text-center">
-			<h3 class="mb-1.5 text-[15px] font-medium">The API did not answer</h3>
-			<p class="m-0 text-muted">{error}</p>
+{#if loading}
+	<div class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-5 gap-y-8">
+		{#each Array(4) as _, index (index)}
+			<div class="aspect-[4/5] rounded-[10px] border border-line bg-sunken"></div>
+		{/each}
+	</div>
+{:else if error}
+	<div class="rounded-card border border-line bg-surface px-6 py-12 shadow-card">
+		<h2 class="text-ui-lg font-medium text-ink">The API did not answer</h2>
+		<p class="mt-1 max-w-[52ch] text-ui-sm text-muted">{error}</p>
+		<button
+			class="mt-4 h-8 rounded-control border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink transition-colors duration-150 hover:bg-sunken"
+			onclick={load}>Try again</button
+		>
+	</div>
+{:else if filtered.length === 0}
+	<div class="rounded-card border border-line bg-surface px-6 py-14 text-center shadow-card">
+		<div
+			class="mx-auto flex h-16 w-12 items-center justify-center rounded-sheet border border-line bg-raised shadow-sheet"
+		>
+			<span class="font-mono text-ui-xs text-subtle">typ</span>
 		</div>
-	{:else if filtered.length === 0}
-		<div class="px-6 py-16 text-center">
-			<h3 class="mb-1.5 text-[15px] font-medium">
-				{templates.length ? "No match" : "No templates yet"}
-			</h3>
-			<p class="m-0 text-muted">
-				{templates.length ? "Try a different term." : "Write one in the editor and publish it."}
-			</p>
-			{#if !templates.length}
-				<a
-					href="/new"
-					class="mt-4 inline-flex h-9 items-center rounded-[9px] bg-ink px-3.5 text-[13px] font-medium text-white"
-					>New template</a
-				>
-			{/if}
-		</div>
-	{:else}
-		<table class="w-full border-collapse text-[13.5px]">
-			<thead>
-				<tr class="border-b border-line">
-					<th class="w-10 px-5 py-3 text-left text-xs font-medium text-subtle">#</th>
-					<th class="px-5 py-3 text-left text-xs font-medium text-subtle">Template</th>
-					<th class="px-5 py-3 text-left text-xs font-medium text-subtle">Tags</th>
-					<th class="w-[92px] px-5 py-3 text-left text-xs font-medium text-subtle">Latest</th>
-					<th class="w-[92px] px-5 py-3 text-left text-xs font-medium text-subtle">Stable</th>
-					<th class="w-[130px] px-5 py-3 text-left text-xs font-medium text-subtle">Updated</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each filtered as item, index (item.namespace + item.slug)}
-					<tr class="border-b border-line last:border-0 hover:bg-[#fbfbfc]">
-						<td class="px-5 py-3.5 tabular-nums text-subtle">{index + 1}</td>
-						<td class="px-5 py-3.5">
-							<a
-								class="text-sm font-medium tracking-[-0.01em] hover:text-accent-strong"
-								href={`/templates/${item.namespace}/${item.slug}/${item.latest ?? ""}`}
-							>
-								{item.title}
-							</a>
-							<div class="mt-0.5 font-mono text-[12px] tracking-[-0.02em] text-subtle">
-								{item.namespace}/{item.slug}
-							</div>
-						</td>
-						<td class="px-5 py-3.5">
-							<div class="flex flex-wrap items-center gap-1.5">
-								{#each item.tags.slice(0, 3) as tag}
-									<span
-										class="inline-flex h-[22px] items-center rounded-[6px] bg-[#f4f4f6] px-2 text-[11.5px] font-medium text-muted"
-										>{tag}</span
-									>
-								{/each}
-							</div>
-						</td>
-						<td class="px-5 py-3.5">{item.latest ?? "—"}</td>
-						<td class="px-5 py-3.5 text-muted">{item.stable ?? "—"}</td>
-						<td class="px-5 py-3.5 text-muted">{item.updated_at.slice(0, 10)}</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	{/if}
-</section>
+		<h2 class="mt-5 text-ui-lg font-medium text-ink">
+			{templates.length ? "Nothing matches" : "No templates yet"}
+		</h2>
+		<p class="mx-auto mt-1 max-w-[38ch] text-ui-sm text-muted">
+			{templates.length
+				? "Search covers the title, the slug and the tags."
+				: "Write a package in the editor, compile it, then publish the first version."}
+		</p>
+		{#if !templates.length}
+			<a
+				href="/new"
+				class="mt-5 inline-flex h-8 items-center rounded-control bg-ink px-3 text-ui-sm font-medium text-white transition-colors duration-150 hover:bg-body"
+				>New template</a
+			>
+		{:else}
+			<button
+				class="mt-5 h-8 rounded-control border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink transition-colors duration-150 hover:bg-sunken"
+				onclick={() => (query = "")}>Clear search</button
+			>
+		{/if}
+	</div>
+{:else}
+	<div class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-5 gap-y-8">
+		{#each filtered as item (item.namespace + item.slug)}
+			<TemplateCard {item} />
+		{/each}
+	</div>
+{/if}

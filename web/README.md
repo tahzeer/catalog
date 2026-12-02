@@ -29,5 +29,9 @@ npm run check    # svelte-check
 - The editor previews through `POST /v1/preview`, which compiles with the pinned
   Typst binary, so what you see matches what publishing produces.
 - `static/mcp.txt` is the connection guide, served at `/mcp.txt` without auth.
-- Icons come from Lucide and the mark is a hotlinked Pixelarticons file. Nothing
-  binary is vendored.
+- Icons come from Lucide. The wordmark is an inline SVG. The favicon is a
+  hotlinked Pixelarticons file, not a vendored asset.
+- Type is Allo, subset and shipped in `static/fonts` under the OFL. Monospace is
+  the system stack. No font or icon CDN is requested at runtime.
+- The gallery compiles each visible template's sample through `POST /v1/preview`
+  and caches the result per session.

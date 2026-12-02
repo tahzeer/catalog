@@ -169,54 +169,57 @@
 	}
 </script>
 
-<div class="stack flex flex-col gap-4">
-	<header class="flex flex-wrap items-end justify-between gap-4">
-		<div>
-			<h1 class="text-[28px] leading-[1.15] font-[560] tracking-[-0.03em]">
+<svelte:head>
+	<title>{isNew ? "New template" : `${namespace}/${slug}`} · Catalog</title>
+</svelte:head>
+
+<div class="flex flex-col gap-5">
+	<header class="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+		<div class="min-w-0">
+			<h1 class="truncate text-display font-medium text-ink">
 				{isNew ? "New template" : `${namespace}/${slug}`}
 			</h1>
-			<p class="mt-1.5 text-[13px] text-muted">
+			<p class="mt-2 max-w-[60ch] text-ui-sm text-muted">
 				{isNew
-					? "Write the source and the contract, watch it compile, then publish the first version."
-					: "Edit the package. Publishing writes an immutable version; fix forward with a new one."}
+					? "Write the source and the contract, watch it compile, then publish the first version"
+					: "Edit the package. Publishing writes an immutable version; fix forward with a new one"}
 			</p>
 		</div>
-		<div class="flex items-center gap-2">
+		<div class="flex items-center gap-2 pt-0.5">
 			<button
-				class="h-9 rounded-[9px] border border-line-strong bg-surface px-3.5 text-[13px] font-medium hover:bg-sunken disabled:opacity-50"
+				class="h-8 rounded-control border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink transition-colors duration-150 hover:bg-sunken disabled:opacity-50"
 				onclick={() => void preview()}
-				disabled={busy !== "idle"}
-				>Preview</button
+				disabled={busy !== "idle"}>Preview</button
 			>
 			<button
-				class="h-9 rounded-[9px] bg-ink px-3.5 text-[13px] font-medium text-white hover:bg-[#26262c] disabled:opacity-50"
+				class="h-8 rounded-control bg-ink px-3 text-ui-sm font-medium text-white transition-colors duration-150 hover:bg-body disabled:opacity-50"
 				onclick={() => void publish()}
 				disabled={busy !== "idle"}
-				>{busy === "publish" ? "Publishing..." : "Publish version"}</button
+				>{busy === "publish" ? "Publishing" : "Publish version"}</button
 			>
 		</div>
 	</header>
 
 	{#if isNew}
-		<div class="flex flex-wrap items-end gap-3 rounded-[12px] border border-line bg-surface px-4 py-3">
-			<label class="flex flex-col gap-1 text-[12px] text-muted">
+		<div class="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface px-4 py-3">
+			<label class="flex flex-col gap-1 text-ui-xs text-muted">
 				Namespace
 				<input
-					class="h-8 w-[140px] rounded-[7px] border border-line-strong bg-surface px-2 font-mono text-[12px] outline-none focus:border-accent"
+					class="h-8 w-[140px] rounded-control border border-line-strong bg-surface px-2 font-mono text-ui-xs text-ink outline-none transition-colors duration-150 focus:border-accent"
 					bind:value={ns}
 				/>
 			</label>
-			<label class="flex flex-col gap-1 text-[12px] text-muted">
+			<label class="flex flex-col gap-1 text-ui-xs text-muted">
 				Slug
 				<input
-					class="h-8 w-[200px] rounded-[7px] border border-line-strong bg-surface px-2 font-mono text-[12px] outline-none focus:border-accent"
+					class="h-8 w-[200px] rounded-control border border-line-strong bg-surface px-2 font-mono text-ui-xs text-ink outline-none transition-colors duration-150 focus:border-accent"
 					bind:value={name}
 				/>
 			</label>
-			<label class="flex flex-1 flex-col gap-1 text-[12px] text-muted">
+			<label class="flex min-w-[180px] flex-1 flex-col gap-1 text-ui-xs text-muted">
 				Changelog
 				<input
-					class="h-8 rounded-[7px] border border-line-strong bg-surface px-2 text-[12.5px] outline-none focus:border-accent"
+					class="h-8 rounded-control border border-line-strong bg-surface px-2 text-ui-sm text-ink outline-none transition-colors duration-150 placeholder:text-subtle focus:border-accent"
 					bind:value={changelog}
 					placeholder="first version"
 				/>
@@ -224,14 +227,15 @@
 		</div>
 	{/if}
 
-	<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]">
-		<section class="overflow-hidden rounded-[14px] border border-line bg-surface shadow-card">
+	<div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
+		<section class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
 			<div class="flex items-center gap-1 overflow-x-auto border-b border-line px-2 py-1.5">
 				{#each tabs as tab (tab)}
 					<button
-						class="h-7 rounded-[6px] px-2.5 font-mono text-[11.5px] {active === tab
-							? 'bg-[#f1f1f3] text-body'
-							: 'text-muted hover:text-body'}"
+						class="h-7 shrink-0 rounded-[6px] px-2.5 font-mono text-ui-xs transition-colors duration-150 {active ===
+						tab
+							? 'bg-sunken text-ink'
+							: 'text-muted hover:text-ink'}"
 						onclick={() => (active = tab)}
 					>
 						{tab}
@@ -239,7 +243,7 @@
 				{/each}
 			</div>
 			<textarea
-				class="block h-[520px] w-full resize-y border-0 bg-surface p-4 font-mono text-[12.5px] leading-[1.7] text-body outline-none"
+				class="block h-[600px] w-full resize-none border-0 bg-surface p-4 font-mono text-ui-sm leading-[1.65] text-ink outline-none"
 				spellcheck="false"
 				autocomplete="off"
 				bind:value={files[active]}
@@ -248,17 +252,19 @@
 			></textarea>
 		</section>
 
-		<section class="sticky top-4 overflow-hidden rounded-[14px] border border-line bg-surface shadow-card">
-			<div class="flex items-center justify-between border-b border-line px-4 py-2.5">
-				<span class="text-[12.5px] font-medium">Preview</span>
-				<span class="text-[11.5px] text-subtle">{note}</span>
+		<section
+			class="sticky top-4 overflow-hidden rounded-card border border-line bg-surface shadow-card"
+		>
+			<div class="flex items-baseline justify-between gap-3 border-b border-line px-4 py-2.5">
+				<span class="text-ui-lg font-medium text-ink">Preview</span>
+				<span class="font-mono text-ui-xs text-muted">{note}</span>
 			</div>
-			<div class="preview h-[560px] overflow-auto bg-[#e9e9ec] p-4">
+			<div class="preview h-[600px] overflow-auto bg-sunken p-6">
 				{#if svg}
 					{@html svg}
 				{:else}
-					<div class="grid h-full place-items-center text-[13px] text-muted">
-						{busy === "preview" ? "Compiling..." : "No preview yet"}
+					<div class="grid h-full place-items-center text-ui-sm text-muted">
+						{busy === "preview" ? "Compiling" : "No preview yet"}
 					</div>
 				{/if}
 			</div>
@@ -266,12 +272,12 @@
 	</div>
 
 	{#if problems.length}
-		<div class="rounded-[12px] border border-danger/30 bg-danger-soft px-4 py-3">
-			<div class="mb-1.5 text-[12.5px] font-medium text-danger">Fix these before publishing</div>
-			<ul class="m-0 flex list-none flex-col gap-1 p-0">
+		<div class="rounded-card border border-danger/25 bg-danger-soft px-4 py-3">
+			<div class="text-ui-sm font-medium text-danger">Fix these before publishing</div>
+			<ul class="m-0 mt-2 flex list-none flex-col gap-1 p-0">
 				{#each problems as problem}
-					<li class="font-mono text-[12px] text-danger">
-						<span class="opacity-70">{problem.pointer}</span>
+					<li class="font-mono text-ui-xs text-danger">
+						<span class="opacity-60">{problem.pointer}</span>
 						{problem.message}
 					</li>
 				{/each}
@@ -280,9 +286,9 @@
 	{/if}
 
 	{#if published}
-		<div class="rounded-[12px] border border-success/30 bg-success-soft px-4 py-3 text-[12.5px]">
+		<div class="rounded-card border border-success/25 bg-success-soft px-4 py-3 text-ui-sm">
 			<span class="font-medium text-success">Published {published.version}</span>
-			<span class="ml-2 font-mono text-[11.5px] text-success/80">{published.content_hash}</span>
+			<span class="ml-2 font-mono text-ui-xs text-success/75">{published.content_hash}</span>
 		</div>
 	{/if}
 </div>
@@ -292,7 +298,8 @@
 		width: 100%;
 		height: auto;
 		display: block;
+		border-radius: var(--radius-sheet);
 		background: #fff;
-		box-shadow: 0 1px 2px rgba(20, 20, 23, 0.08);
+		box-shadow: var(--shadow-sheet);
 	}
 </style>
