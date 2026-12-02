@@ -103,6 +103,20 @@
 
 	<section class="rounded-[14px] border border-line bg-surface shadow-card">
 		<div class="flex items-center justify-between border-b border-line px-5 py-4">
+			<h2 class="text-sm font-medium">Agents</h2>
+			<a class="text-[12px] text-accent-strong hover:underline" href="/mcp.txt">Connection guide</a>
+		</div>
+		<div class="px-5 py-5">
+			<p class="m-0 text-[13px] text-muted">
+				Catalog exposes seven tools over MCP at <code class="font-mono text-[12px]">/mcp</code>:
+				list templates, read a schema, validate data, render one, render many, and poll either.
+				The guide has the client config and the workflow.
+			</p>
+		</div>
+	</section>
+
+	<section class="rounded-[14px] border border-line bg-surface shadow-card">
+		<div class="flex items-center justify-between border-b border-line px-5 py-4">
 			<h2 class="flex items-center gap-2 text-sm font-medium">
 				<KeyRound size={14} strokeWidth={1.75} class="text-muted" aria-hidden="true" />
 				API keys
