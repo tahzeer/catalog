@@ -1,0 +1,76 @@
+{
+  "accent": "#26428b",
+  "summary": "Backend engineer who builds systems that other people can operate: clear contracts, boring deploys, and documents that render the same way twice.",
+  "person": {
+    "name": "Tahzeer Ahmed",
+    "location": "Bengaluru, India",
+    "email": "tahzeer@example.com",
+    "email-text": "tahzeer[at]example.com",
+    "phone": "+91 00000 00000",
+    "github": "github.com/tahzeer",
+    "github-text": "gh/tahzeer",
+    "linkedin": "linkedin.com/in/tahzeer",
+    "linkedin-text": "in/tahzeer",
+    "personal-site": "tahzeer.example",
+    "personal-site-text": "tahzeer.example"
+  },
+  "education": [
+    {
+      "institution": "University of Example",
+      "degree": "B.Tech, Computer Science",
+      "location": "Karnataka, IN",
+      "start": "Aug 2017",
+      "end": "May 2021",
+      "bullets": ["Coursework: distributed systems, databases, compilers"]
+    }
+  ],
+  "experience": [
+    {
+      "company": "OpenG2P",
+      "location": "Remote",
+      "roles": [
+        {
+          "title": "Backend Engineer",
+          "start": "Jul 2021",
+          "end": "Present",
+          "bullets": [
+            "Built document pipelines that validate input before rendering, so bad data fails at the call site",
+            "Cut p95 on a reporting endpoint from 2.4s to 380ms by removing an N+1 and caching the aggregate",
+            "Wrote runbooks for every on-call alert; the pager has been quiet for two quarters"
+          ]
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Catalog",
+      "technologies": "Python, FastAPI, Postgres, Typst, SvelteKit",
+      "links": [{ "url": "github.com/tahzeer/catalog", "text": "Github" }],
+      "bullets": [
+        "Self-hosted registry of versioned document templates with a published JSON contract",
+        "Byte-identical renders across machines on the same image digest, verified in CI"
+      ]
+    }
+  ],
+  "certificates": [
+    {
+      "name": "AWS Certified Solutions Architect",
+      "issuer": "Amazon Web Services",
+      "date": "Mar 2024"
+    }
+  ],
+  "activities": [
+    {
+      "activity": "Open source maintenance",
+      "start": "Jan 2023",
+      "end": "Present",
+      "bullets": ["Review first-time contributor pull requests on a small Typst package"]
+    }
+  ],
+  "skills": [
+    { "category": "Languages", "items": "Python, Go, TypeScript, SQL, Bash" },
+    { "category": "Technologies", "items": "FastAPI, PostgreSQL, Redis, Docker, Terraform, AWS" },
+    { "category": "Tools", "items": "GitHub Actions, OpenTelemetry, Linux, Neovim" }
+  ]
+}

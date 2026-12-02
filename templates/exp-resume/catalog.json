@@ -1,0 +1,15 @@
+{
+  "$schema": "https://catalog.dev/schemas/manifest-1.json",
+  "name": "exp-resume",
+  "version": "1.0.0",
+  "title": "Resume",
+  "description": "ATS-friendly resume with configurable sections, built on the exp-resume Typst package.",
+  "entry": "main.typ",
+  "formats": ["pdf", "svg", "png"],
+  "page": { "size": "a4", "margin": "20mm" },
+  "data": { "schema": "schema.json", "sample": "sample.json" },
+  "fonts": [],
+  "license": "Unlicense",
+  "tags": ["resume", "cv", "hiring"],
+  "repository": "https://github.com/tahzeer/exp-resume-template"
+}

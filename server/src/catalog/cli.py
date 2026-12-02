@@ -197,6 +197,7 @@ async def _publish(settings: Settings, directory: Path, namespace: str, slug: st
                         entry=str(manifest.get("entry", "main.typ")),
                         data_json=canonical_bytes(sample),
                         format="pdf",
+                        package_path=settings.package_path,
                     )
                 )
             except CompileError as exc:
@@ -283,7 +284,13 @@ async def _render_local(
             destination.write_bytes(blob)
         try:
             result = await TypstEngine(version=settings.engine).compile(
-                CompileInput(root=workdir, entry=entry, data_json=payload, format=fmt)  # type: ignore[arg-type]
+                CompileInput(
+                    root=workdir,
+                    entry=entry,
+                    data_json=payload,
+                    format=fmt,  # type: ignore[arg-type]
+                    package_path=settings.package_path,
+                )
             )
         except CompileError as exc:
             for item in exc.diagnostics:

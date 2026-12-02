@@ -62,12 +62,14 @@ COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
 COPY --from=web /web/build /app/web
 COPY templates /app/templates
+COPY packages /app/packages
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     CATALOG_DATA_DIR=/var/lib/catalog \
     CATALOG_WEB_DIR=/app/web \
+    CATALOG_PACKAGE_DIR=/app/packages \
     SOURCE_DATE_EPOCH=0 \
     LC_ALL=C.UTF-8 \
     TZ=UTC

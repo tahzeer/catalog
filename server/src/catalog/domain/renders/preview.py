@@ -79,6 +79,7 @@ async def preview_svg(
                     entry=entry,
                     data_json=canonical_bytes(data),
                     format="svg",
+                    package_path=settings.package_path,
                     limits=Limits(
                         max_pages=settings.max_pages,
                         max_bytes=settings.max_artifact_bytes,

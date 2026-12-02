@@ -195,7 +195,11 @@ async def publish_version(
         try:
             await engine.compile(
                 CompileInput(
-                    root=workdir, entry=entry, data_json=canonical_bytes(sample), format="pdf"
+                    root=workdir,
+                    entry=entry,
+                    data_json=canonical_bytes(sample),
+                    format="pdf",
+                    package_path=settings.package_path,
                 )
             )
         except CompileError as exc:

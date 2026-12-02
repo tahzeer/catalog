@@ -58,6 +58,7 @@ broker, and no object store in the default deployment.
 | Postgres 16 | metadata, job queue, cache index |
 | Typst | the compiler, invoked as a subprocess |
 | Local volume or S3 | template blobs and rendered artifacts |
+| Vendored Typst packages | `packages/`, passed with `--package-path` |
 | SvelteKit (static) | gallery and schema viewer, served by FastAPI |
 
 There is no Redis and no message broker. Storage defaults to a local volume and
@@ -304,6 +305,7 @@ behaviour most:
 | `CATALOG_MAX_PAGES` | `50` | per document |
 | `CATALOG_RETENTION_DAYS` | `7` | artifact lifetime |
 | `CATALOG_STORAGE` | `local` | `local` or `s3` |
+| `CATALOG_PACKAGE_DIR` | `/app/packages` | vendored Typst packages |
 | `CATALOG_S3_ENDPOINT` | unset | required when storage is s3 |
 | `CATALOG_AUTH` | `required` | refuses to be `disabled` on a public bind |
 

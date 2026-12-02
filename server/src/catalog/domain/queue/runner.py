@@ -246,6 +246,7 @@ class Runner:
                     data_json=payload,
                     format=row["format"],
                     epoch=0,
+                    package_path=self._settings.package_path,
                     limits=Limits(
                         max_pages=self._settings.max_pages,
                         max_bytes=self._settings.max_artifact_bytes,

@@ -54,6 +54,7 @@ class Settings(BaseSettings):
 
     # storage and queue
     data_dir: Path = Path("/var/lib/catalog")
+    package_dir: Path = Path("/app/packages")
     storage: Storage = "local"
     s3_endpoint: str = ""
     s3_access_key: str = ""
@@ -137,6 +138,11 @@ class Settings(BaseSettings):
             problems.append("CATALOG_OTEL_SAMPLE must be between 0 and 1")
 
         return problems
+
+    @property
+    def package_path(self) -> Path | None:
+        """Vendored Typst packages, or None when the image carries none."""
+        return self.package_dir if self.package_dir.is_dir() else None
 
     @property
     def effective_base_url(self) -> str | None:
