@@ -372,17 +372,22 @@ the deployment phase.
 
 ## Testing
 
-85 unit and API tests run without a database. They cover canonicalization (key
+88 unit and API tests run without a database. They cover canonicalization (key
 order, integral floats, NaN rejection), the hash composition including the
 `format` field and length framing, UUIDv7 monotonicity, semver ordering
 (`2.10.0 > 2.9.0` and prerelease rules), channel resolution, settings validation,
-storage key containment, S3 error translation, and the HTTP contract with a test
-client.
+storage key containment, S3 error translation, the HTTP contract with a test
+client, and the MCP bearer check: a request with no key, or with a key the
+server cannot resolve, is `401` with a JSON-RPC error before the protocol runs.
 
-7 integration tests run against real Postgres and the real compiler, gated on
-`TEST_DATABASE_URL`: publish, render, cache hit, cache invalidation on a changed
-payload, all-or-nothing batch validation, batch completion, and both branches of
-recovery (requeue with attempts left, fail when spent).
+8 integration tests run against real Postgres, gated on `TEST_DATABASE_URL`.
+Seven of them also need the Typst binary: publish, render, cache hit, cache
+invalidation on a changed payload, all-or-nothing batch validation, batch
+completion, and both branches of recovery (requeue with attempts left, fail when
+spent). The eighth speaks MCP over the mounted endpoint: `tools/list` returns
+the seven tools, and `tools/call` of `get_template_schema` on the published
+invoice returns that version's schema and sample. A missing key and an
+unknown key on that same endpoint are both `401`.
 
 ## Known gaps
 

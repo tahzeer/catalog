@@ -66,7 +66,7 @@ Equivalent command for clients that take one:
   get_batch                id
       Poll a batch. Includes per-item status and an archive URL.
 
-`template` is "namespace/slug", for example "local/resume". `version` accepts
+`template` is "namespace/slug", for example "local/invoice". `version` accepts
 an exact version like "1.0.0" or a channel name: stable, latest or beta.
 
 

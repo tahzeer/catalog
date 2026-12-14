@@ -8,6 +8,13 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 Separately from the project version, every published template version carries its
 own semver, enforced at publish time.
 
+## [Unreleased]
+
+### Fixed
+
+- The MCP connection guide's template example is `local/invoice`, the template
+  this repository ships.
+
 ## [0.1.1] - 2026-12-02
 
 A dashboard release. The registry and the render pipeline are unchanged, so
