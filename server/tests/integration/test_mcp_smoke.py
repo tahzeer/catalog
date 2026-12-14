@@ -10,10 +10,10 @@ import pytest
 from catalog.adapters.storage.local import LocalStorage
 from catalog.api.http.app import create_app
 from catalog.core.auth import OSS_ACCOUNT, create_key
-from catalog.core.runtime import reset as reset_runtime
 from catalog.core.settings import Settings
 from catalog.db import Database
 from catalog.domain.registry import repository
+from catalog.runtime import reset as reset_runtime
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("TEST_DATABASE_URL"),

@@ -4,8 +4,8 @@ from fastapi.testclient import TestClient
 
 from catalog import __version__
 from catalog.api.http.app import create_app
-from catalog.core.runtime import reset as reset_runtime
 from catalog.core.settings import Settings
+from catalog.runtime import reset as reset_runtime
 
 
 def client(**overrides: object) -> TestClient:

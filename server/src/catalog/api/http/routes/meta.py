@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from catalog.core.runtime import current_settings
+from catalog.runtime import current_settings
 
 router = APIRouter(prefix="/v1", tags=["meta"])
 

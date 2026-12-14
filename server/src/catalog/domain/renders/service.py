@@ -49,6 +49,15 @@ def split_template(reference: str) -> tuple[str, str]:
     return namespace, slug
 
 
+def version_ref(version: str | None) -> tuple[str | None, str | None]:
+    """Split a caller's version string into (exact, channel)."""
+    if version is None:
+        return None, "stable"
+    if version[:1].isdigit():
+        return version, None
+    return None, version
+
+
 async def prepare(
     db: Database,
     storage: Storage,
@@ -286,6 +295,7 @@ __all__ = [
     "prepare",
     "split_template",
     "to_public",
+    "version_ref",
     "wait_for",
 ]
 

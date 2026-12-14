@@ -33,10 +33,10 @@ from catalog.api.mcp.server import build_http
 from catalog.core.errors import install_handlers
 from catalog.core.ids import new_id
 from catalog.core.logging import configure
-from catalog.core.runtime import reset as reset_runtime
-from catalog.core.runtime import set_backend, set_settings
 from catalog.core.settings import Settings, load_settings
 from catalog.db import Database
+from catalog.runtime import reset as reset_runtime
+from catalog.runtime import set_backend, set_settings
 
 log = structlog.get_logger("catalog.api")
 WEB_DIR = Path(os.environ.get("CATALOG_WEB_DIR", "/app/web"))

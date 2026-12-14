@@ -12,10 +12,13 @@ from typing import Any
 
 import asyncpg
 
+from catalog.adapters.engine.base import CompileError, Engine
 from catalog.adapters.storage.base import Storage, blob_prefix, source_key
+from catalog.core.canonical import canonical_bytes
 from catalog.core.errors import CatalogError, FieldError
 from catalog.core.ids import uuid7
 from catalog.db import Database
+from catalog.domain.compile import compile_files
 from catalog.domain.registry import channels as channel_resolver
 from catalog.domain.registry import semver
 
@@ -217,6 +220,181 @@ async def publish_files(
     )
 
 
+async def publish_checked(
+    db: Database,
+    storage: Storage,
+    *,
+    account_id: str,
+    namespace: str,
+    slug: str,
+    files: dict[str, bytes],
+    engine: Engine,
+    package_path: Path | None,
+    changelog: str = "",
+) -> tuple[VersionRecord, list[dict[str, Any]]]:
+    """Validate and compile a package, then publish it."""
+    missing = [name for name in _REQUIRED_FILES if name not in files]
+    if missing:
+        raise CatalogError("bad-request", f"missing required files: {', '.join(missing)}")
+
+    manifest = json.loads(files["catalog.json"])
+    schema = json.loads(files["schema.json"])
+    sample = json.loads(files["sample.json"])
+    version = str(manifest.get("version", ""))
+    if not semver.is_valid(version):
+        raise CatalogError("bad-request", f"manifest version is not semver: {version!r}")
+    entry = str(manifest.get("entry", "main.typ"))
+
+    from jsonschema import Draft202012Validator
+
+    try:
+        Draft202012Validator.check_schema(schema)
+    except Exception as exc:
+        raise CatalogError("schema-invalid", f"schema is invalid: {exc}") from exc
+
+    errors = validation_errors(schema, sample)
+    if errors:
+        raise CatalogError("schema-invalid", "sample does not match the schema", errors=errors)
+
+    checks: list[dict[str, Any]] = [
+        {"name": "schema_valid", "ok": True},
+        {"name": "sample_valid", "ok": True},
+    ]
+
+    try:
+        await compile_files(
+            engine,
+            files,
+            entry=entry,
+            data_json=canonical_bytes(sample),
+            format="pdf",
+            package_path=package_path,
+            prefix="catalog-publish-",
+        )
+    except CompileError as exc:
+        raise CatalogError(
+            "compile-failed",
+            "template does not compile",
+            errors=[
+                FieldError(
+                    pointer=item.file or entry,
+                    keyword="compile",
+                    message=f"line {item.line or '?'}: {item.message}",
+                )
+                for item in exc.diagnostics
+            ],
+        ) from exc
+    checks.append({"name": "compiles", "ok": True})
+
+    record = await publish_files(
+        db,
+        storage,
+        account_id=account_id,
+        namespace=namespace,
+        slug=slug,
+        files=files,
+        engine_id=engine.id(),
+        changelog=changelog,
+    )
+    return record, checks
+
+
+async def yank_version(db: Database, namespace: str, slug: str, version: str) -> dict[str, Any]:
+    row = await db.fetchrow(
+        """
+        select v.id, v.template_id, v.status
+          from template_versions v
+          join templates t on t.id = v.template_id
+         where t.namespace = $1 and t.slug = $2 and v.version = $3
+        """,
+        namespace,
+        slug,
+        version,
+    )
+    if row is None:
+        raise CatalogError("not-found", f"{namespace}/{slug}@{version} not found")
+
+    await db.execute(
+        "update template_versions set status = 'yanked', yanked_at = now() where id = $1",
+        row["id"],
+    )
+    await db.execute(
+        "delete from template_channels where template_id = $1 and version_id = $2",
+        row["template_id"],
+        row["id"],
+    )
+
+    remaining = await db.fetch(
+        "select version from template_versions where template_id = $1 and status = 'published'",
+        row["template_id"],
+    )
+    resolved = channel_resolver.resolve([item["version"] for item in remaining])
+    for channel, target in resolved.items():
+        if target is None:
+            continue
+        await db.execute(
+            """
+            insert into template_channels (template_id, channel, version_id)
+            select $1, $2, id from template_versions
+             where template_id = $1 and version = $3
+            on conflict (template_id, channel) do update
+              set version_id = excluded.version_id, updated_at = now()
+            """,
+            row["template_id"],
+            channel,
+            target,
+        )
+    return {"version": version, "status": "yanked", "channels": resolved}
+
+
+async def patch_template(
+    db: Database,
+    namespace: str,
+    slug: str,
+    *,
+    title: str | None = None,
+    description: str | None = None,
+    tags: list[str] | None = None,
+    license: str | None = None,
+) -> dict[str, Any]:
+    row = await db.fetchrow(
+        "select id from templates where namespace = $1 and slug = $2 and deleted_at is null",
+        namespace,
+        slug,
+    )
+    if row is None:
+        raise CatalogError("not-found", f"template {namespace}/{slug} not found")
+
+    await db.execute(
+        """
+        update templates
+           set title = coalesce($2, title),
+               description = coalesce($3, description),
+               tags = coalesce($4, tags),
+               license = coalesce($5, license),
+               updated_at = now()
+         where id = $1
+        """,
+        row["id"],
+        title,
+        description,
+        tags,
+        license,
+    )
+    return {"namespace": namespace, "slug": slug, "updated": True}
+
+
+async def delete_template(db: Database, namespace: str, slug: str) -> dict[str, Any]:
+    result = await db.execute(
+        "update templates set deleted_at = now() where namespace = $1 and slug = $2 and deleted_at is null",
+        namespace,
+        slug,
+    )
+    if result.endswith(" 0"):
+        raise CatalogError("not-found", f"template {namespace}/{slug} not found")
+    return {"namespace": namespace, "slug": slug, "deleted": True}
+
+
 async def resolve(
     db: Database,
     *,
@@ -363,12 +541,16 @@ def validation_errors(schema: dict, data: Any) -> list[FieldError]:
 
 __all__ = [
     "VersionRecord",
+    "delete_template",
     "list_templates",
     "load_files",
+    "patch_template",
     "publish",
+    "publish_checked",
     "read_tree",
     "resolve",
     "source_zip",
     "tree_hash",
     "validation_errors",
+    "yank_version",
 ]

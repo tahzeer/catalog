@@ -5,8 +5,8 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from catalog.api.http.app import create_app
-from catalog.core.runtime import reset as reset_runtime
 from catalog.core.settings import Settings
+from catalog.runtime import reset as reset_runtime
 
 GUIDE = Path(__file__).parents[3] / "web" / "static" / "mcp.txt"
 

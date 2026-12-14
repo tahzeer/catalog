@@ -2,20 +2,17 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from catalog.adapters.engine.base import CompileError, CompileInput
 from catalog.adapters.engine.typst import TypstEngine
 from catalog.api.http.deps import DatabaseDep, PrincipalDep, SettingsDep, StorageDep
-from catalog.core.canonical import canonical_bytes
-from catalog.core.errors import CatalogError, FieldError
+from catalog.core.errors import CatalogError
 from catalog.domain.registry import channels as channel_resolver
-from catalog.domain.registry import repository, semver
+from catalog.domain.registry import repository
 
 router = APIRouter(prefix="/v1/templates", tags=["templates"])
 
@@ -150,83 +147,17 @@ async def publish_version(
 ) -> dict[str, Any]:
     principal.require("templates:write")
     package = {path: content.encode("utf-8") for path, content in body.files.items()}
+    engine = TypstEngine(version=settings.engine)
 
-    missing = [
-        name for name in ("catalog.json", "schema.json", "sample.json") if name not in package
-    ]
-    if missing:
-        raise CatalogError("bad-request", f"missing required files: {', '.join(missing)}")
-
-    manifest = json.loads(package["catalog.json"])
-    schema = json.loads(package["schema.json"])
-    sample = json.loads(package["sample.json"])
-    version = str(manifest.get("version", ""))
-    if not semver.is_valid(version):
-        raise CatalogError("bad-request", f"manifest version is not semver: {version!r}")
-    entry = str(manifest.get("entry", "main.typ"))
-
-    from jsonschema import Draft202012Validator
-
-    try:
-        Draft202012Validator.check_schema(schema)
-    except Exception as exc:
-        raise CatalogError("schema-invalid", f"schema is invalid: {exc}") from exc
-
-    errors = repository.validation_errors(schema, sample)
-    if errors:
-        raise CatalogError("schema-invalid", "sample does not match the schema", errors=errors)
-
-    checks: list[dict[str, Any]] = [
-        {"name": "schema_valid", "ok": True},
-        {"name": "sample_valid", "ok": True},
-    ]
-
-    import shutil
-    import tempfile
-    from pathlib import Path
-
-    workdir = Path(tempfile.mkdtemp(prefix="catalog-publish-"))
-    try:
-        for relative, blob in package.items():
-            target = workdir / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(blob)
-        engine = TypstEngine(version=settings.engine)
-        try:
-            await engine.compile(
-                CompileInput(
-                    root=workdir,
-                    entry=entry,
-                    data_json=canonical_bytes(sample),
-                    format="pdf",
-                    package_path=settings.package_path,
-                )
-            )
-        except CompileError as exc:
-            raise CatalogError(
-                "compile-failed",
-                "template does not compile",
-                errors=[
-                    FieldError(
-                        pointer=item.file or entry,
-                        keyword="compile",
-                        message=f"line {item.line or '?'}: {item.message}",
-                    )
-                    for item in exc.diagnostics
-                ],
-            ) from exc
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
-    checks.append({"name": "compiles", "ok": True})
-
-    record = await repository.publish_files(
+    record, checks = await repository.publish_checked(
         db,
         storage,
         account_id=principal.account_id,
         namespace=namespace,
         slug=slug,
         files=package,
-        engine_id=engine.id(),
+        engine=engine,
+        package_path=settings.package_path,
         changelog=body.changelog,
     )
 
@@ -247,51 +178,7 @@ async def yank_version(
     db: DatabaseDep,
 ) -> dict[str, Any]:
     principal.require("templates:write")
-    row = await db.fetchrow(
-        """
-        select v.id, v.template_id, v.status
-          from template_versions v
-          join templates t on t.id = v.template_id
-         where t.namespace = $1 and t.slug = $2 and v.version = $3
-        """,
-        namespace,
-        slug,
-        version,
-    )
-    if row is None:
-        raise CatalogError("not-found", f"{namespace}/{slug}@{version} not found")
-
-    await db.execute(
-        "update template_versions set status = 'yanked', yanked_at = now() where id = $1",
-        row["id"],
-    )
-    await db.execute(
-        "delete from template_channels where template_id = $1 and version_id = $2",
-        row["template_id"],
-        row["id"],
-    )
-
-    remaining = await db.fetch(
-        "select version from template_versions where template_id = $1 and status = 'published'",
-        row["template_id"],
-    )
-    resolved = channel_resolver.resolve([item["version"] for item in remaining])
-    for channel, target in resolved.items():
-        if target is None:
-            continue
-        await db.execute(
-            """
-            insert into template_channels (template_id, channel, version_id)
-            select $1, $2, id from template_versions
-             where template_id = $1 and version = $3
-            on conflict (template_id, channel) do update
-              set version_id = excluded.version_id, updated_at = now()
-            """,
-            row["template_id"],
-            channel,
-            target,
-        )
-    return {"version": version, "status": "yanked", "channels": resolved}
+    return await repository.yank_version(db, namespace, slug, version)
 
 
 class PatchBody(BaseModel):
@@ -310,31 +197,15 @@ async def patch_template(
     db: DatabaseDep,
 ) -> dict[str, Any]:
     principal.require("templates:write")
-    row = await db.fetchrow(
-        "select id from templates where namespace = $1 and slug = $2 and deleted_at is null",
+    return await repository.patch_template(
+        db,
         namespace,
         slug,
+        title=body.title,
+        description=body.description,
+        tags=body.tags,
+        license=body.license,
     )
-    if row is None:
-        raise CatalogError("not-found", f"template {namespace}/{slug} not found")
-
-    await db.execute(
-        """
-        update templates
-           set title = coalesce($2, title),
-               description = coalesce($3, description),
-               tags = coalesce($4, tags),
-               license = coalesce($5, license),
-               updated_at = now()
-         where id = $1
-        """,
-        row["id"],
-        body.title,
-        body.description,
-        body.tags,
-        body.license,
-    )
-    return {"namespace": namespace, "slug": slug, "updated": True}
 
 
 @router.delete("/{namespace}/{slug}")
@@ -342,11 +213,4 @@ async def delete_template(
     namespace: str, slug: str, principal: PrincipalDep, db: DatabaseDep
 ) -> dict[str, Any]:
     principal.require("templates:write")
-    result = await db.execute(
-        "update templates set deleted_at = now() where namespace = $1 and slug = $2 and deleted_at is null",
-        namespace,
-        slug,
-    )
-    if result.endswith(" 0"):
-        raise CatalogError("not-found", f"template {namespace}/{slug} not found")
-    return {"namespace": namespace, "slug": slug, "deleted": True}
+    return await repository.delete_template(db, namespace, slug)

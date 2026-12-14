@@ -8,15 +8,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import shutil
-import tempfile
-from pathlib import Path
 from typing import Any
 
 import asyncpg
 
 from catalog.adapters.engine.base import (
-    CompileInput,
     CompileOutput,
     Engine,
     EngineLimitError,
@@ -29,6 +25,7 @@ from catalog.core.ids import uuid7
 from catalog.core.logging import get_logger
 from catalog.core.settings import Settings
 from catalog.db import Database
+from catalog.domain.compile import compile_files
 
 log = get_logger("catalog.runner")
 
@@ -232,30 +229,21 @@ class Runner:
         except FileNotFoundError as exc:
             raise CatalogError("internal", "render payload is missing from storage") from exc
 
-        workdir = Path(tempfile.mkdtemp(prefix="catalog-render-"))
-        try:
-            for relative, data in files.items():
-                target = workdir / relative
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(data)
-
-            return await self._engine.compile(
-                CompileInput(
-                    root=workdir,
-                    entry=version["entry_file"],
-                    data_json=payload,
-                    format=row["format"],
-                    epoch=0,
-                    package_path=self._settings.package_path,
-                    limits=Limits(
-                        max_pages=self._settings.max_pages,
-                        max_bytes=self._settings.max_artifact_bytes,
-                        wall_clock=float(self._settings.compile_timeout),
-                    ),
-                )
-            )
-        finally:
-            shutil.rmtree(workdir, ignore_errors=True)
+        return await compile_files(
+            self._engine,
+            files,
+            entry=version["entry_file"],
+            data_json=payload,
+            format=row["format"],
+            package_path=self._settings.package_path,
+            limits=Limits(
+                max_pages=self._settings.max_pages,
+                max_bytes=self._settings.max_artifact_bytes,
+                wall_clock=float(self._settings.compile_timeout),
+            ),
+            epoch=0,
+            prefix="catalog-render-",
+        )
 
     async def _store(self, output: CompileOutput, render_id: str) -> str:
         digest = hashing.sha256_hex(output.data)

@@ -8,18 +8,17 @@ engine, and a preview that lies about the output is worse than a slow one.
 from __future__ import annotations
 
 import json
-import shutil
-import tempfile
-from pathlib import Path
 from typing import Any
 
-from catalog.adapters.engine.base import CompileError, CompileInput, Limits
+from catalog.adapters.engine.base import CompileError, Limits
 from catalog.adapters.engine.typst import TypstEngine
 from catalog.adapters.storage.base import Storage
 from catalog.core.canonical import canonical_bytes
 from catalog.core.errors import CatalogError, FieldError
 from catalog.core.settings import Settings
+from catalog.domain.compile import compile_files
 from catalog.domain.registry import repository
+from catalog.domain.renders import service
 
 REQUIRED = ("catalog.json", "schema.json", "sample.json")
 
@@ -38,14 +37,14 @@ async def preview_svg(
     if files and all(name in files for name in REQUIRED):
         package = dict(files)
     else:
-        namespace, slug = template.split("/", 1)
-        exact = version if version and version[:1].isdigit() else None
+        namespace, slug = service.split_template(template)
+        exact, channel = service.version_ref(version)
         record = await repository.resolve(
             db,
             namespace=namespace,
             slug=slug,
             version=exact,
-            channel=None if exact else (version or "stable"),
+            channel=channel,
         )
         package = await repository.load_files(storage, record)
         if files:
@@ -64,44 +63,35 @@ async def preview_svg(
             errors=errors,
         )
 
-    workdir = Path(tempfile.mkdtemp(prefix="catalog-preview-"))
+    engine = TypstEngine(version=settings.engine)
     try:
-        for relative, blob in package.items():
-            target = workdir / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(blob)
-
-        engine = TypstEngine(version=settings.engine)
-        try:
-            output = await engine.compile(
-                CompileInput(
-                    root=workdir,
-                    entry=entry,
-                    data_json=canonical_bytes(data),
-                    format="svg",
-                    package_path=settings.package_path,
-                    limits=Limits(
-                        max_pages=settings.max_pages,
-                        max_bytes=settings.max_artifact_bytes,
-                        wall_clock=float(settings.compile_timeout),
-                    ),
+        output = await compile_files(
+            engine,
+            package,
+            entry=entry,
+            data_json=canonical_bytes(data),
+            format="svg",
+            package_path=settings.package_path,
+            limits=Limits(
+                max_pages=settings.max_pages,
+                max_bytes=settings.max_artifact_bytes,
+                wall_clock=float(settings.compile_timeout),
+            ),
+            prefix="catalog-preview-",
+        )
+    except CompileError as exc:
+        raise CatalogError(
+            "compile-failed",
+            "template does not compile",
+            errors=[
+                FieldError(
+                    pointer=item.file or entry,
+                    keyword="compile",
+                    message=f"line {item.line or '?'}: {item.message}",
                 )
-            )
-        except CompileError as exc:
-            raise CatalogError(
-                "compile-failed",
-                "template does not compile",
-                errors=[
-                    FieldError(
-                        pointer=item.file or entry,
-                        keyword="compile",
-                        message=f"line {item.line or '?'}: {item.message}",
-                    )
-                    for item in exc.diagnostics
-                ],
-            ) from exc
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
+                for item in exc.diagnostics
+            ],
+        ) from exc
 
     return {
         "svg": output.data.decode("utf-8", "replace"),

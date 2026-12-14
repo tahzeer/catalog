@@ -13,8 +13,8 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Response, status
 
-from catalog.core.runtime import current_settings
 from catalog.core.settings import is_loopback
+from catalog.runtime import current_settings
 
 router = APIRouter()
 
