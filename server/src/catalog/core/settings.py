@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     )
 
     # identity
-    version: str = "0.1.1"
+    version: str = "0.1.2"
     image_digest: str = "unknown"
 
     # database

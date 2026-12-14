@@ -10,6 +10,17 @@ own semver, enforced at publish time.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-14
+
+MCP acts as the key that called it. Document hashes from 0.1.1 still apply:
+the compiler pin and the cache key are unchanged.
+
+### Added
+
+- Agent instructions for the repository, in `AGENTS.md`.
+- An MCP smoke test: `tools/list`, one tool call against the invoice, and `401`
+  for a missing or unknown key.
+
 ### Changed
 
 - Design decisions that are expensive to reverse are recorded in `docs/adr`.
@@ -17,10 +28,12 @@ own semver, enforced at publish time.
   times instead of source line counts.
 - MCP tools run as the authenticated key: reads require `templates:read`, renders
   require `render`, and usage records the key's account and key id instead of the
-  single instance account.
+  single instance account. A key created with the default scopes already has both.
 - Dashboard type is Geist and Geist Mono, vendored as Latin and Latin Extended
   variable fonts (83,736 bytes). The favicon is a local file instead of a CDN
   link.
+- Publish, yank, patch, and delete live in the registry. Preview, publish, and
+  the runner share one compile sandbox.
 
 ### Fixed
 
@@ -92,6 +105,7 @@ First tagged release. Self-hosted only; nothing is hosted.
   retention reaper, in-process resource limits, and a CSRF token are designed and
   not built.
 
-[Unreleased]: https://github.com/tahzeer/catalog/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/tahzeer/catalog/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/tahzeer/catalog/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/tahzeer/catalog/releases/tag/v0.1.1
 [0.1.0]: https://github.com/tahzeer/catalog/releases/tag/v0.1.0
