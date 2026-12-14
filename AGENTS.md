@@ -86,10 +86,10 @@ TEST_DATABASE_URL=postgresql://catalog:catalog@127.0.0.1:5432/catalog make test-
   `rounded-control|card|sheet`, `bg-canvas|surface|raised|sunken`,
   `border-line|line-strong`, and the `ink|body|muted|subtle` text roles. Prefer a
   token to a hex or an arbitrary pixel value.
-- Type is Allo Variable, vendored at `web/static/fonts` with its OFL licence,
-  set to `ROND 30`. Do not add a font or icon CDN and do not swap the face.
-- Icons are Lucide at 1.75 stroke. The favicon stays a linked asset, never
-  vendored.
+- Type is Geist Variable and Geist Mono Variable, vendored at
+  `web/static/fonts` with the OFL licence. Do not add a font or icon CDN and do
+  not swap the face.
+- Icons are Lucide at 1.75 stroke. The favicon is `web/static/favicon.svg`.
 - A page's shape comes from the compiled SVG `viewBox`. Do not force an aspect
   ratio on a template sample.
 - The gallery compiles each visible sample once per session through `loadSheet`.

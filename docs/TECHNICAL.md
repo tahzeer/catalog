@@ -301,11 +301,10 @@ SvelteKit 3.4 with `adapter-static`, `ssr = false`, `prerender = false`. The
 server ships `web/build` and answers any non-asset path with `index.html`, so the
 dashboard is a client application behind the same origin and cookie as the API.
 
-Type is Allo, a variable font with three axes (`opsz` 9 to 32, `wght` 100 to 900,
-`ROND` 0 to 100). It is subset to Latin, punctuation and currency, and shipped as
-`static/fonts/Allo-Variable.woff2` (506 KB, OFL 1.1). Monospace is the system
-stack. No font or icon CDN is loaded at runtime; the favicon is the one linked
-asset.
+Type is Geist, a variable font on the weight axis (`wght` 100 to 900), with
+Geist Mono on the same axis. Both are subset to Latin and Latin Extended and
+shipped as four woff2 files under `static/fonts` (83,736 bytes, OFL 1.1). No
+font or icon CDN is loaded at runtime. The favicon is `static/favicon.svg`.
 
 The gallery shows each template's own sample. A card calls
 `GET /v1/templates/:ns/:slug/versions/:v/files`, reads `sample.json`, then calls

@@ -10,6 +10,12 @@ own semver, enforced at publish time.
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboard type is Geist and Geist Mono, vendored as Latin and Latin Extended
+  variable fonts (83,736 bytes). The favicon is a local file instead of a CDN
+  link.
+
 ### Fixed
 
 - The MCP connection guide's template example is `local/invoice`, the template
