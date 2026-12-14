@@ -86,6 +86,7 @@ TEST_DATABASE_URL=postgresql://catalog:catalog@127.0.0.1:5432/catalog make test-
 
 - [`docs/TECHNICAL.md`](docs/TECHNICAL.md): the pipeline, job model, determinism, API surface, and configuration.
 - [`docs/adr/`](docs/adr/): decisions and what they cost.
+- [`AGENTS.md`](AGENTS.md): invariants and conventions for coding agents.
 - [`server/README.md`](server/README.md): the Python package.
 - [`web/README.md`](web/README.md): the dashboard.
 - The instance serves its MCP connection guide at `/mcp.txt`.
