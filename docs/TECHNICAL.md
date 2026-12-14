@@ -1,18 +1,31 @@
 # Technical reference
 
-How Catalog is built, with the numbers that matter. This is the document to
-read before changing the engine, the job model, or the API.
+Numbers, limits, and the shape of a request. Decisions that are expensive to
+reverse live in [`docs/adr/`](adr/README.md).
+
+## Decisions
+
+| ADR | Rule |
+|---|---|
+| [0001](adr/0001-compiler-ships-with-the-server.md) | Typst 0.13.1 ships in the image and runs as a subprocess |
+| [0002](adr/0002-postgres-is-the-queue.md) | The `renders` table is the queue |
+| [0003](adr/0003-render-is-a-job.md) | One execution path. `200` or `202`, never `504` |
+| [0004](adr/0004-length-framed-content-hash.md) | Cache key is length-framed and includes `format` |
+| [0005](adr/0005-schema-before-a-job.md) | Schema failure inserts no job. Channels resolve in Python |
+| [0006](adr/0006-one-principal.md) | A session and an API key are one principal |
+| [0007](adr/0007-dashboard-does-not-compile.md) | Preview compiles on the server |
 
 ## At a glance
 
 | Measure | Value |
 |---|---|
-| Server code | 5,002 lines of Python across 47 files |
-| Dashboard code | 1,908 lines of Svelte and TypeScript |
-| Tests | 966 lines, 85 test functions, 7 of them integration |
-| HTTP routes | 30 |
+| HTTP routes | 30, plus `POST /mcp` |
 | Tables | 16, in 2 migrations |
-| Container image | 481 MB, multi-stage, no Node runtime |
+| Pool | asyncpg, 1 to 10 connections |
+| Compile concurrency | 2 (`CATALOG_WORKERS`) |
+| Claim | `FOR UPDATE SKIP LOCKED`, 1 row |
+| Recovery | heartbeat older than 2 minutes, 3 attempts |
+| Sync wait | 30 s default, 120 s cap, poll 10 ms to 200 ms |
 
 | Dependency | Version |
 |---|---|
@@ -183,9 +196,8 @@ Rules enforced today:
 | No network at compile | compile never dials out; the hardened worker has no route off the host |
 
 Verification today is a unit test that compiles the same input twice and compares
-bytes, plus the integration suite. The two-runner CI job that compares hashes
-across machines is specified and not yet wired; treat the cross-machine claim as
-unverified until it exists.
+bytes, the integration suite, and a CI job that compiles the same input on two
+runners and compares the hashes.
 
 ## Storage and artifacts
 
@@ -291,9 +303,10 @@ Seven tools: `list_templates`, `get_template_schema`, `validate_document_data`,
 `render_document`, `render_documents`, `get_render`, `get_batch`.
 
 A bearer middleware runs before the protocol and rejects missing or revoked keys
-with `401` and a JSON-RPC error body. Because the inner route is `/`, the API
-rewrites a bare `/mcp` request to `/mcp/` before routing, so clients do not have
-to follow a `307` on a POST.
+with `401` and a JSON-RPC error body. A read tool then requires `templates:read`
+and a render tool requires `render`. The job stores that key's account id and
+key id. Because the inner route is `/`, the API rewrites a bare `/mcp` request
+to `/mcp/` before routing, so clients do not have to follow a `307` on a POST.
 
 ## Dashboard
 
@@ -353,21 +366,26 @@ No payloads, no document text.
 Configuration is validated in one pass at startup and every problem is reported
 together, not one per restart.
 
-## Performance envelope
+## Latency
 
-These are observations from a single development machine, not a benchmark suite.
+Compile time for `templates/invoice` at `1.0.1`, sample data, `SOURCE_DATE_EPOCH=0`,
+`--ignore-system-fonts`. One warmup, then the timed runs. The binary is the host
+`typst` 0.15.1 on an AMD Ryzen 5 4600H, 12 threads. The image pins Typst 0.13.1,
+so these are not the release-image numbers. Every run in a format produced the
+same byte length.
 
-| Observation | Value |
-|---|---|
-| One-page invoice, cold compile | 20 to 64 ms |
-| One-page invoice, cached | returns without compiling |
-| PDF size, one-page invoice | 15,348 bytes |
-| Publish check, compile step | about 60 ms |
-| Page one as SVG, preview response | about 267 KB |
+| Format | n | bytes | pages | min | p50 | p95 | p99 | max |
+|---|---|---|---|---|---|---|---|---|
+| pdf | 40 | 19,077 | 1 | 18 ms | 20 ms | 21 ms | 32 ms | 35 ms |
+| svg | 20 | 71,767 | 1 | 15 ms | 16 ms | 18 ms | 20 ms | 20 ms |
 
-Targets, still unverified under load: cold p95 under 1.5 s, cached p95 under
-250 ms, registry read p95 under 80 ms. A k6 run and published numbers are part of
-the deployment phase.
+Percentiles are linear between the nearest ranks. A cache hit does not compile.
+It is one primary-key read on `render_cache.content_hash`. That read is not in
+the table above.
+
+No load test has been published. The budgets the service is built to stay
+inside, still unchecked under concurrency, are cold p95 under 1.5 s, cached p95
+under 250 ms, and a registry read p95 under 80 ms.
 
 ## Testing
 
@@ -392,8 +410,6 @@ unknown key on that same endpoint are both `401`.
 
 Stated plainly, because each one is a claim this document does not make.
 
-- The two-runner determinism job is specified but not wired; cross-machine byte
-  identity is unverified in CI.
 - One engine. The "bundle the previous engine" rule for upgrades is designed and
   not implemented, so a version pinned to a dropped engine would recompile rather
   than refuse.
@@ -404,5 +420,3 @@ Stated plainly, because each one is a claim this document does not make.
 - Session cookies rely on `SameSite=Lax`; there is no separate CSRF token.
 - Batch archives are built into a temp file per request, not stored.
 - Preview renders page one only.
-- The MCP tools bill the single instance account; attribution is not per
-  principal.

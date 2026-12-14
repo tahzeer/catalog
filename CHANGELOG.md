@@ -12,6 +12,12 @@ own semver, enforced at publish time.
 
 ### Changed
 
+- Design decisions that are expensive to reverse are recorded in `docs/adr`.
+  The technical reference keeps limits, the hash layout, and measured compile
+  times instead of source line counts.
+- MCP tools run as the authenticated key: reads require `templates:read`, renders
+  require `render`, and usage records the key's account and key id instead of the
+  single instance account.
 - Dashboard type is Geist and Geist Mono, vendored as Latin and Latin Extended
   variable fonts (83,736 bytes). The favicon is a local file instead of a CDN
   link.
